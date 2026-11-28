@@ -1,0 +1,535 @@
+package com.anto426.uniapp.ui.document.viewer
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.anto426.liquidmonet.components.buttons.iconbutton.LiquidIconButton
+import com.anto426.liquidmonet.components.buttons.iconbutton.LiquidIconButtonVariant
+import com.anto426.liquidmonet.components.feedback.loading.LiquidLoading
+import com.anto426.liquidmonet.components.feedback.loading.LiquidLoadingSize
+import com.anto426.liquidmonet.components.interaction.liquidClickable
+import com.anto426.liquidmonet.components.navigation.floatingtoolbar.LiquidFloatingToolbar
+import com.anto426.liquidmonet.components.navigation.floatingtoolbar.LiquidToolbarAction
+import com.anto426.liquidmonet.glass.LiquidGlass
+import com.anto426.liquidmonet.glass.LiquidGlassBackdropPolicy
+import com.anto426.liquidmonet.icons.LiquidIcons
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.emptyBackdrop
+import com.kyant.shapes.Capsule
+import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
+import uniapp.composeapp.generated.resources.*
+
+/**
+ * Apple QuickLook-inspired unified compact top bar:
+ * Single translucent LiquidGlass bar with Back, Document Title, and 3 immediate 1-tap actions
+ * (Search, Appearance/More, Share PDF). In search mode, the exact same bar morphs in-place
+ * into an inline search field with match counter and prev/next controls.
+ */
+@Composable
+internal fun ReaderTopChrome(
+    title: String,
+    backdropState: Backdrop?,
+    isSearchActive: Boolean,
+    searchQuery: String,
+    isSearching: Boolean,
+    hitCount: Int,
+    activeHitIndex: Int,
+    isSharingPdf: Boolean,
+    chromeVisibility: State<Float>,
+    onBack: () -> Unit,
+    onToggleSearch: (Boolean) -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onNextHit: () -> Unit,
+    onPrevHit: () -> Unit,
+    onOpenSearchResults: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onSharePdf: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                val v = chromeVisibility.value
+                alpha = v
+                translationY = (1f - v) * (-24.dp.toPx())
+            },
+    ) {
+        AnimatedContent(
+            targetState = isSearchActive,
+            transitionSpec = {
+                fadeIn(tween(180)) togetherWith fadeOut(tween(120)) using
+                    SizeTransform(clip = false)
+            },
+            label = "QuickLookTopBarMode",
+        ) { searching ->
+            if (!searching) {
+                DocumentViewerFloatingHeader(
+                    title = title,
+                    onBack = onBack,
+                    backdropState = backdropState,
+                    trailingActions = {
+                        LiquidIconButton(
+                            icon = LiquidIcons.Search,
+                            onClick = { onToggleSearch(true) },
+                            size = 42.dp,
+                            iconSize = 19.dp,
+                            variant = LiquidIconButtonVariant.Ghost,
+                            contentDescription = stringResource(Res.string.ui_document_viewer_search_word),
+                        )
+                        LiquidIconButton(
+                            icon = LiquidIcons.Palette,
+                            onClick = onOpenSettings,
+                            size = 42.dp,
+                            iconSize = 19.dp,
+                            variant = LiquidIconButtonVariant.Ghost,
+                            contentDescription = stringResource(Res.string.ui_document_viewer_appearance_title),
+                        )
+                        if (isSharingPdf) {
+                            Box(
+                                modifier = Modifier.size(42.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                LiquidLoading(
+                                    size = LiquidLoadingSize.Small,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
+                            LiquidIconButton(
+                                icon = LiquidIcons.Share,
+                                onClick = onSharePdf,
+                                size = 42.dp,
+                                iconSize = 19.dp,
+                                variant = LiquidIconButtonVariant.Ghost,
+                                contentDescription = stringResource(Res.string.ui_document_viewer_share_pdf),
+                            )
+                        }
+                    },
+                )
+            } else {
+                InlineSearchFloatingBar(
+                    backdropState = backdropState,
+                    query = searchQuery,
+                    isSearching = isSearching,
+                    hitCount = hitCount,
+                    activeHitIndex = activeHitIndex,
+                    onQueryChange = onSearchQueryChange,
+                    onPrevHit = onPrevHit,
+                    onNextHit = onNextHit,
+                    onOpenResults = onOpenSearchResults,
+                    onClose = { onToggleSearch(false) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineSearchFloatingBar(
+    backdropState: Backdrop?,
+    query: String,
+    isSearching: Boolean,
+    hitCount: Int,
+    activeHitIndex: Int,
+    onQueryChange: (String) -> Unit,
+    onPrevHit: () -> Unit,
+    onNextHit: () -> Unit,
+    onOpenResults: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val barShape = remember { Capsule() }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        LiquidGlass(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            backdrop = backdropState ?: emptyBackdrop(),
+            backdropPolicy = if (backdropState != null) {
+                LiquidGlassBackdropPolicy.ExplicitFirst
+            } else {
+                LiquidGlassBackdropPolicy.SceneFirst
+            },
+            shape = barShape,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 14.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = LiquidIcons.Search,
+                    contentDescription = null,
+                    tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.ui_document_viewer_search_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            color = colorScheme.onSurface,
+                        ),
+                        cursorBrush = SolidColor(colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onNextHit() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
+                    )
+                }
+
+                when {
+                    isSearching -> {
+                        LiquidLoading(
+                            size = LiquidLoadingSize.Small,
+                            modifier = Modifier
+                                .padding(horizontal = 4.dp)
+                                .size(16.dp),
+                        )
+                    }
+
+                    query.isNotBlank() && hitCount > 0 -> {
+                        Text(
+                            text = "${activeHitIndex + 1}/$hitCount",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.primary,
+                            modifier = Modifier
+                                .liquidClickable(
+                                    shape = barShape,
+                                    role = Role.Button,
+                                    onClick = onOpenResults,
+                                )
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                        )
+                    }
+
+                    query.isNotBlank() -> {
+                        Text(
+                            text = "0",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        )
+                    }
+                }
+
+                if (hitCount > 1) {
+                    LiquidIconButton(
+                        icon = LiquidIcons.KeyboardArrowUp,
+                        onClick = onPrevHit,
+                        size = 38.dp,
+                        iconSize = 18.dp,
+                        variant = LiquidIconButtonVariant.Ghost,
+                        contentDescription = stringResource(Res.string.ui_document_viewer_search_all_results),
+                    )
+                    LiquidIconButton(
+                        icon = LiquidIcons.KeyboardArrowDown,
+                        onClick = onNextHit,
+                        size = 38.dp,
+                        iconSize = 18.dp,
+                        variant = LiquidIconButtonVariant.Ghost,
+                        contentDescription = stringResource(Res.string.ui_document_viewer_search_all_results),
+                    )
+                }
+
+                LiquidIconButton(
+                    icon = LiquidIcons.Close,
+                    onClick = onClose,
+                    size = 42.dp,
+                    iconSize = 19.dp,
+                    variant = LiquidIconButtonVariant.Ghost,
+                    contentDescription = stringResource(Res.string.ui_search_close),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Minimal Apple QuickLook floating bottom pill:
+ * - No bulky dock or permanent slider clutter.
+ * - Shows a compact floating LiquidGlass capsule with page position (`3 / 14`):
+ *   tap to open the Pages/Outline browser, or drag horizontally across the pill to scrub pages 1:1.
+ * - When zoomed > 1.05x, places a tiny companion zoom reset pill right beside it.
+ */
+@Composable
+internal fun ReaderQuickLookBottomPill(
+    backdropState: Backdrop?,
+    currentPage: Int,
+    pageCount: Int,
+    zoomScale: Float,
+    chromeVisibility: State<Float>,
+    onScrubPage: (Int) -> Unit,
+    onOpenNavigator: () -> Unit,
+    onResetZoom: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val capsuleShape = remember { Capsule() }
+    val backdropPolicy = if (backdropState != null) {
+        LiquidGlassBackdropPolicy.ExplicitFirst
+    } else {
+        LiquidGlassBackdropPolicy.SceneFirst
+    }
+    val isZoomed = zoomScale > 1.05f
+    val latestCurrentPage = rememberUpdatedState(currentPage)
+    val latestOnScrubPage = rememberUpdatedState(onScrubPage)
+    var dragCarryPx by remember { mutableFloatStateOf(0f) }
+
+    if (pageCount <= 1 && !isZoomed) return
+
+    Row(
+        modifier = modifier
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .graphicsLayer {
+                val v = chromeVisibility.value
+                alpha = v
+                translationY = (1f - v) * 20.dp.toPx()
+            },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (pageCount > 1) {
+            val pageCounterDesc = stringResource(
+                Res.string.ui_document_viewer_page_of,
+                currentPage + 1,
+                pageCount,
+            )
+            LiquidGlass(
+                modifier = Modifier
+                    .liquidClickable(
+                        shape = capsuleShape,
+                        role = Role.Button,
+                        onClick = onOpenNavigator,
+                    )
+                    .pointerInput(pageCount) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragCarryPx = 0f },
+                            onDragEnd = { dragCarryPx = 0f },
+                            onDragCancel = { dragCarryPx = 0f },
+                        ) { change, dragAmount ->
+                            change.consume()
+                            dragCarryPx += dragAmount
+                            val stepPx = 22.dp.toPx()
+                            val deltaPages = (dragCarryPx / stepPx).toInt()
+                            if (deltaPages != 0) {
+                                dragCarryPx -= deltaPages * stepPx
+                                val next = (latestCurrentPage.value + deltaPages)
+                                    .coerceIn(0, pageCount - 1)
+                                if (next != latestCurrentPage.value) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    latestOnScrubPage.value(next)
+                                }
+                            }
+                        }
+                    }
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = pageCounterDesc
+                    },
+                backdrop = backdropState ?: emptyBackdrop(),
+                backdropPolicy = backdropPolicy,
+                shape = capsuleShape,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Icon(
+                        imageVector = LiquidIcons.MenuBook,
+                        contentDescription = null,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(
+                        text = "${currentPage + 1} / $pageCount",
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+
+        if (isZoomed) {
+            val zoomPercent = "${(zoomScale * 100f).roundToInt()}%"
+            val resetDesc = stringResource(Res.string.ui_document_viewer_reset_zoom)
+            LiquidGlass(
+                modifier = Modifier
+                    .liquidClickable(
+                        shape = capsuleShape,
+                        role = Role.Button,
+                        onClick = onResetZoom,
+                    )
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "$zoomPercent · $resetDesc"
+                    },
+                backdrop = backdropState ?: emptyBackdrop(),
+                backdropPolicy = backdropPolicy,
+                shape = capsuleShape,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = zoomPercent,
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.primary,
+                        maxLines = 1,
+                    )
+                    Icon(
+                        imageVector = LiquidIcons.Close,
+                        contentDescription = null,
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Single-row floating LiquidFloatingToolbar for text selection actions (replaces the bottom pill
+ * only while text is selected via long-press).
+ */
+@Composable
+internal fun ReaderSelectionBar(
+    backdropState: Backdrop?,
+    onCopy: () -> Unit,
+    onExpandLine: () -> Unit,
+    onSearchSelection: () -> Unit,
+    onShareSelection: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val copyLabel = stringResource(Res.string.ui_document_viewer_copy)
+    val lineLabel = stringResource(Res.string.ui_document_viewer_select_line)
+    val searchLabel = stringResource(Res.string.ui_document_viewer_search_word)
+    val shareLabel = stringResource(Res.string.ui_document_viewer_share_text)
+    val closeLabel = stringResource(Res.string.ui_ticket_close)
+
+    LiquidFloatingToolbar(
+        actions = listOf(
+            LiquidToolbarAction(
+                icon = LiquidIcons.Copy,
+                contentDescription = copyLabel,
+                label = copyLabel,
+                selected = true,
+                onClick = onCopy,
+            ),
+            LiquidToolbarAction(
+                icon = LiquidIcons.Assignment,
+                contentDescription = lineLabel,
+                onClick = onExpandLine,
+            ),
+            LiquidToolbarAction(
+                icon = LiquidIcons.Search,
+                contentDescription = searchLabel,
+                onClick = onSearchSelection,
+            ),
+            LiquidToolbarAction(
+                icon = LiquidIcons.Share,
+                contentDescription = shareLabel,
+                onClick = onShareSelection,
+            ),
+            LiquidToolbarAction(
+                icon = LiquidIcons.Close,
+                contentDescription = closeLabel,
+                onClick = onDismiss,
+            ),
+        ),
+        backdrop = backdropState ?: emptyBackdrop(),
+        backdropPolicy = if (backdropState != null) {
+            LiquidGlassBackdropPolicy.ExplicitFirst
+        } else {
+            LiquidGlassBackdropPolicy.SceneFirst
+        },
+        modifier = modifier
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    )
+}
