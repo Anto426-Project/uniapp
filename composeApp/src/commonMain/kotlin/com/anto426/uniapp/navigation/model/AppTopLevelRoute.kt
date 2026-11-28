@@ -20,7 +20,12 @@ fun AppRoute.topLevelParent(): AppRoute =
 
         AppRoute.Services,
         AppRoute.Taxes,
+        is AppRoute.TaxDetail,
+        AppRoute.Documents,
+        is AppRoute.DocumentViewer,
         AppRoute.Transport,
+        AppRoute.TransportSubscriptions,
+        AppRoute.TransportNotices,
         AppRoute.TransportBooking,
         is AppRoute.ReservationDetail,
         is AppRoute.Library,
@@ -50,6 +55,7 @@ fun AppRoute.topLevelParent(): AppRoute =
         -> AppRoute.Didactics
 
         AppRoute.Settings,
+        AppRoute.PushNotifications,
         AppRoute.BiometricPinSetup,
         AppRoute.Info,
         AppRoute.AboutUniApp,

@@ -18,13 +18,17 @@ import com.anto426.uniapp.transport.presentation.TransportViewModel
 import com.anto426.uniapp.ui.components.state.FeatureStateContent
 import com.anto426.uniapp.ui.transport.ReservationDetailScreen
 import com.anto426.uniapp.ui.transport.TransportBookingScreen
+import com.anto426.uniapp.ui.transport.TransportNoticesScreen
 import com.anto426.uniapp.ui.transport.TransportScreen
+import com.anto426.uniapp.ui.transport.TransportSubscriptionsScreen
 import org.jetbrains.compose.resources.stringResource
 import uniapp.composeapp.generated.resources.*
 
 @Composable
 internal fun TransportRouteContent(context: AppRouteContext) {
-    val transportViewModel = viewModel(key = context.viewModelKey) { TransportViewModel(context.dataSource) }
+    val transportViewModel = viewModel(key = context.viewModelKey) {
+        TransportViewModel(context.dataSource, context.toastSink)
+    }
     val transportUiState by transportViewModel.uiState.collectAsStateWithLifecycle()
     FeatureStateContent(
         transportUiState.loadState,
@@ -34,6 +38,7 @@ internal fun TransportRouteContent(context: AppRouteContext) {
     ) {
         TransportScreen(
             uiState = transportUiState,
+            onTabSelected = transportViewModel::selectTab,
             onReservationClick = { reservation ->
                 val cleanTitle = when {
                     reservation.departureStop.isNotBlank() && reservation.arrivalStop.isNotBlank() ->
@@ -49,6 +54,91 @@ internal fun TransportRouteContent(context: AppRouteContext) {
                 )
             },
             onBookClick = { context.navigator.navigate(AppRoute.TransportBooking) },
+            onRequestSubscription = transportViewModel::requestSubscription,
+            onOpenSubscriptionPdf = { subId, docTitle ->
+                transportViewModel.openSubscriptionPdf(subId) { url ->
+                    context.navigator.navigate(
+                        AppRoute.DocumentViewer(
+                            url = url,
+                            title = docTitle.ifBlank { subId },
+                        ),
+                    )
+                }
+            },
+            onLoadRequirements = { transportViewModel.loadRequirements(force = false) },
+            onSubmitApplication = { submission -> transportViewModel.submitApplication(submission) },
+            onCancelApplication = transportViewModel::cancelApplication,
+            onOpenNoticeUrl = { url, title ->
+                context.navigator.navigate(
+                    AppRoute.DocumentViewer(
+                        url = url,
+                        title = title,
+                    ),
+                )
+            },
+        )
+    }
+}
+
+@Composable
+internal fun TransportSubscriptionsRouteContent(context: AppRouteContext) {
+    val transportViewModel = viewModel(key = context.viewModelKey) {
+        TransportViewModel(context.dataSource, context.toastSink)
+    }
+    val transportUiState by transportViewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(transportUiState.canSubmitApplication) {
+        if (transportUiState.canSubmitApplication) {
+            transportViewModel.loadRequirements(force = false)
+        }
+    }
+    FeatureStateContent(
+        transportUiState.loadState,
+        transportUiState.errorMessage,
+        onRetry = { transportViewModel.refresh(force = true) },
+        emptyMessage = stringResource(Res.string.ui_transport_subscriptions_empty),
+    ) {
+        TransportSubscriptionsScreen(
+            uiState = transportUiState,
+            onRequestSubscription = transportViewModel::requestSubscription,
+            onOpenSubscriptionPdf = { subId, docTitle ->
+                transportViewModel.openSubscriptionPdf(subId) { url ->
+                    context.navigator.navigate(
+                        AppRoute.DocumentViewer(
+                            url = url,
+                            title = docTitle.ifBlank { subId },
+                        ),
+                    )
+                }
+            },
+            onLoadRequirements = { transportViewModel.loadRequirements(force = false) },
+            onSubmitApplication = { submission -> transportViewModel.submitApplication(submission) },
+            onCancelApplication = transportViewModel::cancelApplication,
+        )
+    }
+}
+
+@Composable
+internal fun TransportNoticesRouteContent(context: AppRouteContext) {
+    val transportViewModel = viewModel(key = context.viewModelKey) {
+        TransportViewModel(context.dataSource, context.toastSink)
+    }
+    val transportUiState by transportViewModel.uiState.collectAsStateWithLifecycle()
+    FeatureStateContent(
+        transportUiState.loadState,
+        transportUiState.errorMessage,
+        onRetry = { transportViewModel.refresh(force = true) },
+        emptyMessage = stringResource(Res.string.ui_transport_notices_empty),
+    ) {
+        TransportNoticesScreen(
+            uiState = transportUiState,
+            onOpenNoticeUrl = { url, title ->
+                context.navigator.navigate(
+                    AppRoute.DocumentViewer(
+                        url = url,
+                        title = title,
+                    ),
+                )
+            },
         )
     }
 }
@@ -69,6 +159,7 @@ internal fun TransportBookingRouteContent(context: AppRouteContext) {
             uiState = bookingUiState,
             onRouteSelected = bookingViewModel::selectRoute,
             onBook = { dates, direction -> bookingViewModel.book(dates, direction) },
+            onToggleSeatAlert = bookingViewModel::toggleSeatAlert,
         )
     }
 }
@@ -83,15 +174,15 @@ internal fun ReservationDetailRouteContent(
         ReservationDetailViewModel(route.reservationId, context.dataSource, context.toastSink)
     }
     val detailUiState by detailViewModel.uiState.collectAsStateWithLifecycle()
-    val hasVisibleReservation = detailUiState.loadState == FeatureLoadState.Content &&
-        detailUiState.reservation != null && !detailUiState.deleted
+    val canDeleteReservation = detailUiState.loadState == FeatureLoadState.Content &&
+        detailUiState.reservation?.cancellable == true && !detailUiState.deleted
     val deleteAction = remember(
         route.reservationId,
         detailViewModel,
-        hasVisibleReservation,
+        canDeleteReservation,
         detailUiState.isDeleting,
     ) {
-        if (hasVisibleReservation) {
+        if (canDeleteReservation) {
             ReservationDeleteAction(
                 reservationId = route.reservationId,
                 enabled = !detailUiState.isDeleting,
@@ -118,8 +209,8 @@ internal fun ReservationDetailRouteContent(
         detailUiState.reservation?.let { reservation ->
             ReservationDetailScreen(
                 reservation = reservation,
-                imageState = detailUiState.image,
-                onReloadImage = { detailViewModel.loadTicketImage(forceRefresh = true) },
+                ticketCode = detailUiState.ticketCode,
+                onCopied = detailViewModel::notifyCopied,
             )
         }
     }

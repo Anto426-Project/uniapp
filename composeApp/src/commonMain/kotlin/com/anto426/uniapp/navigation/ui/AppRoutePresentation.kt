@@ -117,6 +117,11 @@ internal fun AppRoute.presentation(isProfessor: Boolean = false): AppRoutePresen
             subtitleRes = Res.string.nav_route_settings_subtitle,
             icon = LiquidIcons.Settings,
         )
+        AppRoute.PushNotifications -> AppRoutePresentation(
+            titleRes = Res.string.nav_route_push_notifications_title,
+            subtitleRes = Res.string.nav_route_push_notifications_subtitle,
+            icon = LiquidIcons.Notifications,
+        )
         AppRoute.BiometricPinSetup -> AppRoutePresentation(
             titleRes = Res.string.ui_app_password_setup_title,
             subtitleRes = Res.string.ui_app_password_setup_description,
@@ -141,6 +146,23 @@ internal fun AppRoute.presentation(isProfessor: Boolean = false): AppRoutePresen
             titleRes = Res.string.nav_route_taxes_title,
             subtitleRes = Res.string.nav_route_taxes_subtitle,
             icon = LiquidIcons.Warning,
+        )
+        is AppRoute.TaxDetail -> AppRoutePresentation(
+            titleString = title.ifBlank { null },
+            titleRes = if (title.isBlank()) Res.string.nav_route_tax_detail_title else null,
+            subtitleRes = Res.string.nav_route_tax_detail_subtitle,
+            icon = LiquidIcons.CreditCard,
+        )
+        AppRoute.Documents -> AppRoutePresentation(
+            titleRes = Res.string.nav_route_documents_title,
+            subtitleRes = Res.string.nav_route_documents_subtitle,
+            icon = LiquidIcons.Assignment,
+        )
+        is AppRoute.DocumentViewer -> AppRoutePresentation(
+            titleString = title.ifBlank { null },
+            titleRes = if (title.isBlank()) Res.string.nav_route_documents_title else null,
+            subtitleRes = Res.string.nav_route_document_viewer_subtitle,
+            icon = LiquidIcons.Assignment,
         )
         AppRoute.Grades -> AppRoutePresentation(
             titleRes = Res.string.nav_route_grades_title,
@@ -178,6 +200,16 @@ internal fun AppRoute.presentation(isProfessor: Boolean = false): AppRoutePresen
             titleRes = Res.string.nav_route_transport_title,
             subtitleRes = Res.string.nav_route_transport_subtitle,
             icon = LiquidIcons.Time,
+        )
+        AppRoute.TransportSubscriptions -> AppRoutePresentation(
+            titleRes = Res.string.nav_route_transport_subscriptions_title,
+            subtitleRes = Res.string.nav_route_transport_subscriptions_subtitle,
+            icon = LiquidIcons.Badge,
+        )
+        AppRoute.TransportNotices -> AppRoutePresentation(
+            titleRes = Res.string.nav_route_transport_notices_title,
+            subtitleRes = Res.string.nav_route_transport_notices_subtitle,
+            icon = LiquidIcons.Notifications,
         )
         AppRoute.TransportBooking -> AppRoutePresentation(
             titleRes = Res.string.nav_route_transport_booking_title,

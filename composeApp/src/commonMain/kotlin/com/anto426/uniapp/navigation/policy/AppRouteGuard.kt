@@ -74,6 +74,7 @@ private fun AppRoute.isLibraryRoute(): Boolean =
 private fun AppRoute.isStudentOnly(): Boolean =
     when (this) {
         AppRoute.Taxes,
+        is AppRoute.TaxDetail,
         AppRoute.Grades,
         is AppRoute.GradesDetail,
         is AppRoute.Transcripts,

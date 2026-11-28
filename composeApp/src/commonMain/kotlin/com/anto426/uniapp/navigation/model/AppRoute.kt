@@ -59,6 +59,9 @@ sealed interface AppRoute : NavKey {
     data object Settings : AppRoute
 
     @Serializable
+    data object PushNotifications : AppRoute
+
+    @Serializable
     data object BiometricPinSetup : AppRoute
 
     @Serializable
@@ -72,6 +75,21 @@ sealed interface AppRoute : NavKey {
 
     @Serializable
     data object Taxes : AppRoute
+
+    @Serializable
+    data class TaxDetail(
+        val invoiceId: String,
+        val title: String = "",
+    ) : AppRoute
+
+    @Serializable
+    data object Documents : AppRoute
+
+    @Serializable
+    data class DocumentViewer(
+        val url: String,
+        val title: String = "",
+    ) : AppRoute
 
     @Serializable
     data object Grades : AppRoute
@@ -90,6 +108,12 @@ sealed interface AppRoute : NavKey {
 
     @Serializable
     data object Transport : AppRoute
+
+    @Serializable
+    data object TransportSubscriptions : AppRoute
+
+    @Serializable
+    data object TransportNotices : AppRoute
 
     @Serializable
     data object TransportBooking : AppRoute

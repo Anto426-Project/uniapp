@@ -3,6 +3,7 @@ package com.anto426.uniapp.navigation.ui
 
 
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -140,6 +141,51 @@ internal fun AppNavigationHost(
     if (languageUiState.isLoaded) {
         BindAppLanguage(languageUiState.selectedLanguageCode)
     }
+    val cloudPrefsSync = remember(runtime.localDataStore) {
+        com.anto426.uniapp.settings.data.CloudPreferencesSyncManager(runtime.localDataStore)
+    }
+    val cloudSyncScope = androidx.compose.runtime.rememberCoroutineScope()
+    val isRealAccount = authenticatedAccount != null && !com.anto426.uniapp.demo.DemoAccount.isDemo(authenticatedAccount)
+    LaunchedEffect(accountId, ownedRepository, isRealAccount, languageUiState.isLoaded) {
+        if (isRealAccount && ownedRepository != null && languageUiState.isLoaded) {
+            cloudPrefsSync.syncOnAccountEnter(
+                accountId = accountId,
+                gateway = ownedRepository,
+                currentThemeMode = { themeViewModel.uiState.value.themeMode },
+                currentLanguageCode = { languageViewModel.uiState.value.selectedLanguageCode },
+                applyRemoteThemeMode = themeViewModel::applyCloudThemeMode,
+                applyRemoteLanguage = languageViewModel::applyCloudLanguage,
+            )
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(accountId, ownedRepository, isRealAccount, themeViewModel, languageViewModel) {
+        if (isRealAccount && ownedRepository != null) {
+            themeViewModel.onThemeModeChanged = { nextMode ->
+                cloudSyncScope.launch {
+                    cloudPrefsSync.pushPreferences(
+                        accountId = accountId,
+                        gateway = ownedRepository,
+                        themeMode = nextMode,
+                        languageCode = languageViewModel.uiState.value.selectedLanguageCode,
+                    )
+                }
+            }
+            languageViewModel.onLanguageChanged = { nextLang ->
+                cloudSyncScope.launch {
+                    cloudPrefsSync.pushPreferences(
+                        accountId = accountId,
+                        gateway = ownedRepository,
+                        themeMode = themeViewModel.uiState.value.themeMode,
+                        languageCode = nextLang,
+                    )
+                }
+            }
+        }
+        onDispose {
+            themeViewModel.onThemeModeChanged = null
+            languageViewModel.onLanguageChanged = null
+        }
+    }
     val settingsViewModel =
         if (accountId.isNotBlank()) {
             viewModel(key = "app-settings|$accountId") {
@@ -194,7 +240,10 @@ internal fun AppNavigationHost(
     val isAuthenticated = sessionState is AppSessionState.Authenticated
     val isProfessor = authenticatedAccount?.isProfessor == true
     val isFullscreenRoute =
-        route == AppRoute.Bootstrap || route == AppRoute.Login || route == AppRoute.BiometricPinSetup
+        route == AppRoute.Bootstrap ||
+            route == AppRoute.Login ||
+            route == AppRoute.BiometricPinSetup ||
+            route is AppRoute.DocumentViewer
     val showTopBar = !isFullscreenRoute && (isChangelog || isMandatoryUpdate || canShowSessionContent)
     val showBottomBar =
         canShowSessionContent && isAuthenticated && !isFullscreenRoute
@@ -628,6 +677,7 @@ private fun topBarActions(
         }
 
         AppRoute.Contacts,
+        AppRoute.Documents,
         AppRoute.News,
         AppRoute.Teachings,
         AppRoute.Theses,

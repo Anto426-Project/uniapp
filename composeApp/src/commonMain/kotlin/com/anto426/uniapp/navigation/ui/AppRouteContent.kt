@@ -34,6 +34,8 @@ import com.anto426.uniapp.navigation.ui.routes.ContactsRouteContent
 import com.anto426.uniapp.navigation.ui.routes.CourseDetailRouteContent
 import com.anto426.uniapp.navigation.ui.routes.DevicesRouteContent
 import com.anto426.uniapp.navigation.ui.routes.DidacticsRouteContent
+import com.anto426.uniapp.navigation.ui.routes.DocumentViewerRouteContent
+import com.anto426.uniapp.navigation.ui.routes.DocumentsRouteContent
 import com.anto426.uniapp.navigation.ui.routes.ExamsRouteContent
 import com.anto426.uniapp.navigation.ui.routes.GradesDetailRouteContent
 import com.anto426.uniapp.navigation.ui.routes.GradesRouteContent
@@ -45,15 +47,19 @@ import com.anto426.uniapp.navigation.ui.routes.LibraryRouteContent
 import com.anto426.uniapp.navigation.ui.routes.LoginRouteContent
 import com.anto426.uniapp.navigation.ui.routes.NewsDetailRouteContent
 import com.anto426.uniapp.navigation.ui.routes.NewsRouteContent
+import com.anto426.uniapp.navigation.ui.routes.PushNotificationsRouteContent
 import com.anto426.uniapp.navigation.ui.routes.QuestionnaireDetailRouteContent
 import com.anto426.uniapp.navigation.ui.routes.QuestionnairesRouteContent
 import com.anto426.uniapp.navigation.ui.routes.ReservationDetailRouteContent
 import com.anto426.uniapp.navigation.ui.routes.ServicesRouteContent
 import com.anto426.uniapp.navigation.ui.routes.SettingsRouteContent
+import com.anto426.uniapp.navigation.ui.routes.TaxDetailRouteContent
 import com.anto426.uniapp.navigation.ui.routes.TaxesRouteContent
 import com.anto426.uniapp.navigation.ui.routes.TranscriptsRouteContent
 import com.anto426.uniapp.navigation.ui.routes.TransportBookingRouteContent
+import com.anto426.uniapp.navigation.ui.routes.TransportNoticesRouteContent
 import com.anto426.uniapp.navigation.ui.routes.TransportRouteContent
+import com.anto426.uniapp.navigation.ui.routes.TransportSubscriptionsRouteContent
 import com.anto426.uniapp.notifications.runtime.AppNotificationController
 import com.anto426.uniapp.security.biometric.BiometricAuthenticator
 import com.anto426.uniapp.session.model.AppSessionState
@@ -184,6 +190,9 @@ internal fun AppRouteContent(
 
         AppRoute.Services -> ServicesRouteContent(context)
         AppRoute.Taxes -> TaxesRouteContent(context)
+        is AppRoute.TaxDetail -> TaxDetailRouteContent(route, context)
+        AppRoute.Documents -> DocumentsRouteContent(context)
+        is AppRoute.DocumentViewer -> DocumentViewerRouteContent(route, context)
         AppRoute.Contacts -> ContactsRouteContent(context)
         is AppRoute.ContactDetail -> ContactDetailRouteContent(route, context)
 
@@ -206,6 +215,8 @@ internal fun AppRouteContent(
         AppRoute.Attendance -> AttendanceRouteContent(context, attendanceScannerActionHost)
 
         AppRoute.Transport -> TransportRouteContent(context)
+        AppRoute.TransportSubscriptions -> TransportSubscriptionsRouteContent(context)
+        AppRoute.TransportNotices -> TransportNoticesRouteContent(context)
         AppRoute.TransportBooking -> TransportBookingRouteContent(context)
         is AppRoute.ReservationDetail -> ReservationDetailRouteContent(route, context, reservationDeleteActionHost)
 
@@ -225,6 +236,15 @@ internal fun AppRouteContent(
                 updateUiState = updateUiState,
                 projectData = projectData,
                 onSignOut = onSignOut,
+            )
+
+        AppRoute.PushNotifications ->
+            PushNotificationsRouteContent(
+                context = context,
+                settingsViewModel = settingsViewModel,
+                localDataStore = localDataStore,
+                biometricAuthenticator = biometricAuthenticator,
+                notificationController = notificationController,
             )
 
         AppRoute.BiometricPinSetup ->

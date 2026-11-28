@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.anto426.liquidmonet.components.navigation.navigationbar.LiquidNavigationItem
 import com.anto426.liquidmonet.components.navigation.tabbar.LiquidTabBar
+import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.uniapp.data.UniGateway
 import com.anto426.uniapp.data.local.LocalDataScope
 import com.anto426.uniapp.didactics.data.GradeSimulationRepository
@@ -90,8 +91,14 @@ internal fun TranscriptsRouteContent(
 ) {
     var selectedPane by rememberSaveable(route.initialTab) { mutableIntStateOf(route.initialTab.coerceIn(0, 1)) }
     val tabs = listOf(
-        LiquidNavigationItem(stringResource(Res.string.ui_career_completed)),
-        LiquidNavigationItem(stringResource(Res.string.ui_career_plan)),
+        LiquidNavigationItem(
+            label = stringResource(Res.string.ui_career_completed),
+            icon = LiquidIcons.Check,
+        ),
+        LiquidNavigationItem(
+            label = stringResource(Res.string.ui_career_plan),
+            icon = LiquidIcons.MenuBook,
+        ),
     )
     UniScreenColumn {
         LiquidTabBar(
@@ -254,12 +261,17 @@ internal fun ExamsRouteContent(
             LiquidNavigationItem(
                 label = stringResource(Res.string.ui_bookable_exams),
                 badge = state.bookableCount.takeIf { it > 0 }?.toString(),
+                icon = LiquidIcons.Calendar,
             ),
             LiquidNavigationItem(
                 label = stringResource(Res.string.ui_booked_exams),
                 badge = state.bookedCount.takeIf { it > 0 }?.toString(),
+                icon = LiquidIcons.Check,
             ),
-            LiquidNavigationItem(stringResource(Res.string.msg_storico)),
+            LiquidNavigationItem(
+                label = stringResource(Res.string.msg_storico),
+                icon = LiquidIcons.Time,
+            ),
         )
         UniScreenColumn {
             LiquidTabBar(
@@ -318,7 +330,13 @@ internal fun CourseDetailRouteContent(
     route: AppRoute.CourseDetail,
     context: AppRouteContext,
 ) {
-    val detailViewModel = viewModel(key = context.viewModelKey) { CourseDetailViewModel(route.courseId, context.dataSource) }
+    val detailViewModel = viewModel(key = context.viewModelKey) {
+        CourseDetailViewModel(
+            courseId = route.courseId,
+            dataSource = context.dataSource,
+            toastSink = context.toastSink,
+        )
+    }
     val detailUiState by detailViewModel.uiState.collectAsStateWithLifecycle()
     FeatureStateContent(
         detailUiState.loadState,
@@ -329,6 +347,18 @@ internal fun CourseDetailRouteContent(
             CourseDetailScreen(
                 course = course,
                 professorContact = detailUiState.professorContact,
+                examRounds = detailUiState.examRounds,
+                statistics = detailUiState.statistics,
+                isExamsLoading = detailUiState.isExamsLoading,
+                isStatisticsLoading = detailUiState.isStatisticsLoading,
+                mutatingExamId = detailUiState.mutatingExamId,
+                onToggleExamBooking = detailViewModel::toggleBooking,
+                onAddExamToCalendar = { examId ->
+                    detailViewModel.openCalendar(examId, context.uriHandler::openUri)
+                },
+                onOpenAllExams = {
+                    context.navigator.navigate(AppRoute.Exams())
+                },
                 onContactClick = { contact ->
                     context.navigator.navigate(AppRoute.ContactDetail(contact.detailKey))
                 },

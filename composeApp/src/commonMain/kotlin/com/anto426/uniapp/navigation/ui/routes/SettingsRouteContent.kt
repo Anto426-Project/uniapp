@@ -23,6 +23,7 @@ import com.anto426.uniapp.security.biometric.BiometricAuthenticator
 import com.anto426.uniapp.settings.presentation.ColorLabViewModel
 import com.anto426.uniapp.settings.presentation.ConnectedDevicesViewModel
 import com.anto426.uniapp.settings.presentation.DeviceSessionsActionViewModel
+import com.anto426.uniapp.settings.presentation.PushNotificationsViewModel
 import com.anto426.uniapp.settings.presentation.SettingsViewModel
 import com.anto426.uniapp.ui.account.AccountRemovalDialog
 import com.anto426.uniapp.ui.auth.AppPasswordSetupScreen
@@ -32,6 +33,7 @@ import com.anto426.uniapp.ui.settings.AppInfoScreen
 import com.anto426.uniapp.ui.settings.ColorLabScreen
 import com.anto426.uniapp.ui.settings.ConnectedDevicesScreen
 import com.anto426.uniapp.ui.settings.CreatorCreditsScreen
+import com.anto426.uniapp.ui.settings.PushNotificationsScreen
 import com.anto426.uniapp.ui.settings.SettingsScreen
 import com.anto426.uniapp.updates.model.InstalledAppBuild
 import com.anto426.uniapp.updates.presentation.AppUpdateUiState
@@ -112,6 +114,7 @@ internal fun SettingsRouteContent(
         onAddAccount = accountSwitcherViewModel::addAccount,
         onOpenInfo = { context.navigator.navigate(AppRoute.Info) },
         onOpenTheme = { context.navigator.navigate(AppRoute.Theme) },
+        onOpenNotifications = { context.navigator.navigate(AppRoute.PushNotifications) },
         onOpenUpdates = { context.navigator.navigate(AppRoute.Updates) },
         onOpenDevices = { context.navigator.navigate(AppRoute.Devices) },
         onOpenLanguage = { context.navigator.navigate(AppRoute.Language) },
@@ -119,7 +122,6 @@ internal fun SettingsRouteContent(
         onOpenReportBug = { context.uriHandler.openUri(context.systemDomain?.issuesUrl ?: projectData.uiState.value.issuesUrl) },
         onOpenLogin = accountSwitcherViewModel::addAccount,
         onSignOut = onSignOut,
-        onNotificationsEnabledChange = resolvedSettingsViewModel::setNotificationsEnabled,
         onBiometricEnabledChange = { enabled ->
             if (enabled && !settingsUiState.biometricEnabled && !settingsUiState.isBiometricAuthenticating) {
                 resolvedSettingsViewModel.setBiometricEnabled(true)
@@ -130,6 +132,39 @@ internal fun SettingsRouteContent(
         },
         onRequestSignOut = resolvedSettingsViewModel::requestSignOut,
         onDismissSignOut = resolvedSettingsViewModel::dismissSignOut,
+    )
+}
+
+@Composable
+internal fun PushNotificationsRouteContent(
+    context: AppRouteContext,
+    settingsViewModel: SettingsViewModel?,
+    localDataStore: UniLocalDataStore,
+    biometricAuthenticator: BiometricAuthenticator,
+    notificationController: AppNotificationController,
+) {
+    val resolvedSettingsViewModel =
+        settingsViewModel ?: viewModel(key = "settings-push|${context.accountId}") {
+            SettingsViewModel(
+                localDataStore = localDataStore,
+                accountId = context.accountId,
+                toastSink = context.toastSink,
+                biometricAuthenticator = biometricAuthenticator,
+                notificationController = notificationController,
+            )
+        }
+    val pushViewModel = viewModel(key = context.viewModelKey) {
+        PushNotificationsViewModel(context.dataSource, context.toastSink)
+    }
+    val settingsUiState by resolvedSettingsViewModel.uiState.collectAsStateWithLifecycle()
+    val transportUiState by pushViewModel.uiState.collectAsStateWithLifecycle()
+
+    PushNotificationsScreen(
+        settingsUiState = settingsUiState,
+        transportUiState = transportUiState,
+        onAppNotificationsEnabledChange = resolvedSettingsViewModel::setNotificationsEnabled,
+        onTransportPreferencesChange = pushViewModel::updateTransportPreferences,
+        onRetryTransportPreferences = { pushViewModel.loadTransportPreferences(force = true) },
     )
 }
 
