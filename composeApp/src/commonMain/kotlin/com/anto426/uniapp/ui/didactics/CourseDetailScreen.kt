@@ -21,11 +21,15 @@ import com.anto426.liquidmonet.components.display.divider.LiquidHorizontalDivide
 import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.liquidmonet.theme.LiquidGlassTheme
 import com.anto426.uniapp.data.contract.ContactData
+import com.anto426.uniapp.data.contract.CourseExamStatistics
 import com.anto426.uniapp.data.contract.CourseStatus
+import com.anto426.uniapp.data.contract.ExamSession
 import com.anto426.uniapp.data.contract.StudyCourse
 import com.anto426.uniapp.ui.components.layout.UniAnimatedEntrance
 import com.anto426.uniapp.ui.components.layout.UniScreenColumn
 import com.anto426.uniapp.ui.didactics.components.CourseAcademicInfoSection
+import com.anto426.uniapp.ui.didactics.components.CourseExamRoundsSection
+import com.anto426.uniapp.ui.didactics.components.CourseExamStatisticsSection
 import com.anto426.uniapp.ui.didactics.components.CourseFacultySection
 import com.anto426.uniapp.ui.didactics.components.CourseSyllabusSection
 import com.anto426.uniapp.ui.didactics.components.GradesMetricTile
@@ -37,6 +41,14 @@ import uniapp.composeapp.generated.resources.*
 fun CourseDetailScreen(
     course: StudyCourse,
     professorContact: ContactData? = null,
+    examRounds: List<ExamSession> = emptyList(),
+    statistics: CourseExamStatistics? = null,
+    isExamsLoading: Boolean = false,
+    isStatisticsLoading: Boolean = false,
+    mutatingExamId: String? = null,
+    onToggleExamBooking: ((String) -> Unit)? = null,
+    onAddExamToCalendar: ((String) -> Unit)? = null,
+    onOpenAllExams: (() -> Unit)? = null,
     onContactClick: ((ContactData) -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -132,7 +144,7 @@ fun CourseDetailScreen(
                         )
                         GradesMetricTile(
                             label = stringResource(Res.string.ui_course_code_header),
-                            value = course.ssd.ifBlank { course.id.ifBlank { "—" } },
+                            value = course.code.ifBlank { course.ssd.ifBlank { course.id.ifBlank { "—" } } },
                             valueColor = colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                         )
@@ -168,17 +180,33 @@ fun CourseDetailScreen(
             }
         }
 
-        // 2. Docente & Contatti integrati
+        // 2. Appelli del corso
+        CourseExamRoundsSection(
+            examRounds = examRounds,
+            isLoading = isExamsLoading,
+            mutatingExamId = mutatingExamId,
+            onToggleBooking = onToggleExamBooking,
+            onAddToCalendar = onAddExamToCalendar,
+            onOpenAllExams = onOpenAllExams,
+        )
+
+        // 3. Statistiche storiche dell'esame
+        CourseExamStatisticsSection(
+            statistics = statistics,
+            isLoading = isStatisticsLoading,
+        )
+
+        // 4. Docente & Contatti integrati
         CourseFacultySection(
             course = course,
             professorContact = professorContact,
             onContactClick = onContactClick,
         )
 
-        // 3. Dati essenziali del corso & Link ufficiale Course Catalogue
+        // 5. Dati essenziali del corso & Link ufficiale Course Catalogue
         CourseAcademicInfoSection(course = course)
 
-        // 4. Programma & Syllabus editoriale (stile Info / Documenti con colori semantici dell'app)
+        // 6. Programma & Syllabus editoriale (stile Info / Documenti con colori semantici dell'app)
         CourseSyllabusSection(course = course)
     }
 }

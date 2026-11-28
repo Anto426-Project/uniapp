@@ -95,7 +95,7 @@ fun serviceAccentColor(serviceId: String): Color {
     return when (serviceId) {
         "transport", "university-web" -> colorScheme.primary
         "taxes", "esse3" -> glassColors.warning
-        "contacts", "library", "moodle" -> colorScheme.tertiary
+        "contacts", "library", "moodle", "documents" -> colorScheme.tertiary
         "news", "student-office", "email" -> colorScheme.secondary
         else -> colorScheme.primary
     }

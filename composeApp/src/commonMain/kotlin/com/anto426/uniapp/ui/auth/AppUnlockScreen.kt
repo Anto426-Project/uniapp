@@ -33,6 +33,7 @@ import com.anto426.liquidmonet.components.buttons.button.LiquidButtonVariant
 import com.anto426.liquidmonet.components.cards.card.LiquidCard
 import com.anto426.liquidmonet.components.display.avatar.LiquidAvatar
 import com.anto426.liquidmonet.components.display.badge.LiquidBadge
+import com.anto426.liquidmonet.components.inputs.pinpad.LiquidPinPad
 import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.uniapp.UniBackHandler
 import com.anto426.uniapp.session.presentation.AppPasswordUnlockError
@@ -221,14 +222,20 @@ internal fun AppUnlockScreen(
                     )
                 }
 
-                // Sezione PIN numerico UniApp
-                PinInputSection(
-                    label = stringResource(Res.string.ui_app_password_label),
-                    pin = pin,
-                    onPinChange = { pin = it },
-                    length = pinLength,
+                // Tastierino PIN numerico nativo LiquidPinPad con azione biometria integrata
+                LiquidPinPad(
+                    value = pin,
+                    onValueChange = { pin = it },
+                    maxLength = pinLength,
+                    showIndicators = true,
+                    isError = unlockUiState.passwordError != null,
                     enabled = canUnlock && !unlockUiState.isAuthenticating,
+                    keySize = 66.dp,
+                    keySpacing = 14.dp,
                     onComplete = submitPin,
+                    leadingActionIcon = LiquidIcons.Lock,
+                    leadingActionContentDescription = stringResource(Res.string.ui_unlock_action),
+                    onLeadingActionClick = onRequestUnlock,
                 )
 
                 unlockUiState.passwordError?.let { error ->
@@ -249,16 +256,6 @@ internal fun AppUnlockScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    LiquidButton(
-                        text = stringResource(Res.string.ui_app_password_unlock),
-                        onClick = { submitPin(pin) },
-                        enabled = canUnlock && !unlockUiState.isAuthenticating && pin.length == pinLength,
-                        containerColor = colorScheme.primaryContainer,
-                        contentColor = colorScheme.onPrimaryContainer,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
                     LiquidButton(
                         text = if (unlockUiState.isAuthenticating) {
                             stringResource(Res.string.ui_unlock_authenticating)

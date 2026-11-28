@@ -2,12 +2,10 @@ package com.anto426.uniapp.didactics.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.anto426.uniapp.data.UniDatasets
 import com.anto426.uniapp.data.UniGateway
 import com.anto426.uniapp.data.asUniRepository
 import com.anto426.uniapp.data.contract.QuestionnaireForm
 import com.anto426.uniapp.data.contract.toQuestionnaireForm
-import com.anto426.uniapp.data.observeIn
 import com.anto426.uniapp.feedback.runtime.AppToastSink
 import com.anto426.uniapp.feedback.runtime.error
 import com.anto426.uniapp.feedback.runtime.success
@@ -17,6 +15,7 @@ import com.anto426.uniapp.presentation.onRefresh
 import com.anto426.uniapp.presentation.onRefreshFailure
 import com.anto426.uniapp.presentation.userMessage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,9 +24,15 @@ import kotlinx.coroutines.launch
 import com.anto426.uniapp.localization.readAppString
 import uniapp.composeapp.generated.resources.*
 
+enum class QuestionnaireStep {
+    FIRST_QUESTION,
+    QUESTIONS,
+}
+
 data class QuestionnaireDetailUiState(
     val title: String,
     val survey: QuestionnaireForm? = null,
+    val step: QuestionnaireStep = QuestionnaireStep.FIRST_QUESTION,
     val selectedAnswers: Map<String, Set<String>> = emptyMap(),
     val freeTextAnswers: Map<String, String> = emptyMap(),
     val loadState: FeatureLoadState = FeatureLoadState.Loading,
@@ -56,37 +61,50 @@ class QuestionnaireDetailViewModel(
     val uiState: StateFlow<QuestionnaireDetailUiState> = mutableUiState.asStateFlow()
 
     private val repository = dataSource.asUniRepository(viewModelScope)
-    private val sharedData = repository.engine
-    private val dataRequests = listOf(UniDatasets.surveyPage(courseId, tagList))
-    private val dataObservation = sharedData.observeIn(viewModelScope, dataRequests, subscriptions = mutableUiState.subscriptionCount) { snapshot ->
-        mutableUiState.update {
-            it.copy(loadState = mutableUiState.value.loadState.onRefresh(), errorMessage = null)
-        }
-        try {
-            val survey = snapshot.require(UniDatasets.surveyPage(courseId, tagList)).toQuestionnaireForm()
+    private var loadJob: Job? = null
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             mutableUiState.update {
                 it.copy(
-                    survey = survey,
-                    loadState = if (survey.pages.any { page -> page.questions.isNotEmpty() }) {
-                        FeatureLoadState.Content
-                    } else {
-                        FeatureLoadState.Empty
-                    },
+                    loadState = it.loadState.onRefresh(),
+                    errorMessage = null,
                 )
             }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Throwable) {
-            mutableUiState.update {
-                it.copy(
-                    loadState = mutableUiState.value.loadState.onRefreshFailure(),
-                    errorMessage = error.userMessage { readAppString(Res.string.msg_impossibile_caricare_il_questionario) },
-                )
+            try {
+                val survey = dataSource.loadSurveyFirstPage(courseId, tagList).toQuestionnaireForm()
+                mutableUiState.update {
+                    it.copy(
+                        survey = survey,
+                        step = QuestionnaireStep.FIRST_QUESTION,
+                        selectedAnswers = emptyMap(),
+                        freeTextAnswers = emptyMap(),
+                        submitted = false,
+                        isSubmitting = false,
+                        loadState = if (survey.pages.any { page -> page.questions.isNotEmpty() }) {
+                            FeatureLoadState.Content
+                        } else {
+                            FeatureLoadState.Empty
+                        },
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                mutableUiState.update {
+                    it.copy(
+                        loadState = it.loadState.onRefreshFailure(),
+                        errorMessage = error.userMessage { readAppString(Res.string.msg_impossibile_caricare_il_questionario) },
+                    )
+                }
             }
         }
     }
-
-    fun refresh() { repository.didactics.refresh(dataRequests, force = true) }
 
     fun selectAnswer(questionId: String, answerId: String, multipleChoice: Boolean) {
         mutableUiState.update { state ->
@@ -114,6 +132,7 @@ class QuestionnaireDetailViewModel(
 
     fun submit() {
         val state = mutableUiState.value
+        if (state.isSubmitting || state.submitted) return
         val survey = state.survey ?: return
         val missingRequired =
             survey.pages.flatMap { it.questions }.any { question ->
@@ -127,14 +146,37 @@ class QuestionnaireDetailViewModel(
         viewModelScope.launch {
             mutableUiState.update { it.copy(isSubmitting = true) }
             try {
-                val message = repository.didactics.submitQuestionnaire(
-                    courseId = courseId,
-                    form = survey,
-                    selectedAnswers = state.selectedAnswers,
-                    freeTextAnswers = state.freeTextAnswers,
-                )
-                mutableUiState.update { it.copy(isSubmitting = false, submitted = true) }
-                toastSink.success(message)
+                if (state.step == QuestionnaireStep.FIRST_QUESTION) {
+                    val nextForm = repository.didactics.loadQuestionnairePages(
+                        courseId = courseId,
+                        form = survey,
+                        selectedAnswers = state.selectedAnswers,
+                        freeTextAnswers = state.freeTextAnswers,
+                    )
+                    mutableUiState.update {
+                        it.copy(
+                            survey = nextForm,
+                            step = QuestionnaireStep.QUESTIONS,
+                            selectedAnswers = emptyMap(),
+                            freeTextAnswers = emptyMap(),
+                            isSubmitting = false,
+                            loadState = if (nextForm.pages.any { page -> page.questions.isNotEmpty() }) {
+                                FeatureLoadState.Content
+                            } else {
+                                FeatureLoadState.Empty
+                            },
+                        )
+                    }
+                } else {
+                    val message = repository.didactics.submitQuestionnaire(
+                        courseId = courseId,
+                        form = survey,
+                        selectedAnswers = state.selectedAnswers,
+                        freeTextAnswers = state.freeTextAnswers,
+                    )
+                    mutableUiState.update { it.copy(isSubmitting = false, submitted = true) }
+                    toastSink.success(message)
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {

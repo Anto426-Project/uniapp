@@ -347,7 +347,7 @@ fun LoginScreen(
                     uiState.careers.forEach { career ->
                         LiquidCard(
                             shape = RoundedRectangle(18.dp),
-                            contentPadding = 16.dp,
+                            contentPadding = PaddingValues(16.dp),
                             onClick = {
                                 onCareerSelected(career)
                             },

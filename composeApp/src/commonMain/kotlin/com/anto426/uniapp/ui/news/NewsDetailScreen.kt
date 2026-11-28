@@ -1,9 +1,11 @@
 package com.anto426.uniapp.ui.news
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,12 +21,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.anto426.liquidmonet.components.cards.card.LiquidCard
 import com.anto426.liquidmonet.components.cards.statuscard.LiquidStatusType
 import com.anto426.liquidmonet.components.display.divider.LiquidHorizontalDivider
 import com.anto426.liquidmonet.icons.LiquidIcons
@@ -35,6 +39,7 @@ import com.anto426.uniapp.ui.components.items.resolveNewsCategoryVisuals
 import com.anto426.uniapp.ui.components.layout.UniAnimatedEntrance
 import com.anto426.uniapp.ui.components.layout.UniScreenColumn
 import com.anto426.uniapp.ui.document.components.RichMarkdownDocument
+import com.anto426.uniapp.ui.services.resolveDocumentFormatTag
 import com.anto426.uniapp.ui.share.rememberTextSharer
 import com.anto426.uniapp.data.contract.NewsContentFormatter
 import com.anto426.uniapp.data.contract.newsSourceUrlOrNull
@@ -192,50 +197,80 @@ internal fun NewsDetailScreen(
                             val host = remember(attachment.url) {
                                 runCatching { Url(attachment.url).host.removePrefix("www.") }.getOrNull().orEmpty()
                             }
-                            Row(
+                            val formatTag = remember(attachment.url) {
+                                resolveDocumentFormatTag(null, attachment.url)
+                            }
+                            LiquidCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedRectangle(14.dp))
-                                    .background(colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                                    .clickable { onOpenSource(attachment.url) }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    .graphicsLayer(clip = false),
+                                shape = RoundedRectangle(18.dp),
+                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 11.dp),
+                                border = BorderStroke(1.dp, visuals.color.copy(alpha = 0.16f)),
+                                onClick = { onOpenSource(attachment.url) },
                             ) {
-                                Icon(
-                                    imageVector = LiquidIcons.Assignment,
-                                    contentDescription = null,
-                                    tint = visuals.color,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Text(
-                                        text = attachment.label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (host.isNotBlank()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedRectangle(11.dp))
+                                            .background(visuals.color.copy(alpha = 0.13f))
+                                            .padding(horizontal = 9.dp, vertical = 7.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = if (formatTag == "WEB") LiquidIcons.Globe else LiquidIcons.Assignment,
+                                                contentDescription = null,
+                                                tint = visuals.color,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                            Text(
+                                                text = formatTag,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    letterSpacing = 0.4.sp,
+                                                ),
+                                                color = visuals.color,
+                                            )
+                                        }
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
                                         Text(
-                                            text = host,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colorScheme.onSurfaceVariant,
+                                            text = attachment.label,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
+                                        if (host.isNotBlank()) {
+                                            Text(
+                                                text = host,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
+                                    Icon(
+                                        imageVector = LiquidIcons.ChevronRight,
+                                        contentDescription = null,
+                                        tint = visuals.color.copy(alpha = 0.78f),
+                                        modifier = Modifier.size(16.dp),
+                                    )
                                 }
-                                Icon(
-                                    imageVector = LiquidIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
-                                )
                             }
                         }
                     }

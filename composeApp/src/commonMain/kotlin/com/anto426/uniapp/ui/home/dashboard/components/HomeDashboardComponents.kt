@@ -65,7 +65,6 @@ import com.anto426.uniapp.ui.components.items.UniNewsCard
 import com.anto426.uniapp.ui.components.layout.UniContentHost
 import com.anto426.uniapp.ui.components.state.UniExpressiveStatusState
 import com.anto426.uniapp.ui.motion.UniMotion
-import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -85,7 +84,7 @@ fun HomeErrorRetryCard(
     LiquidCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedRectangle(20.dp),
-        contentPadding = 16.dp,
+        contentPadding = PaddingValues(16.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -165,7 +164,7 @@ fun HomeSummarySection(
         Column(modifier = Modifier.fillMaxWidth()) {
             // Header and career body keep independent Liquid actions and press motion.
             LiquidCard(
-                contentPadding = 0.dp,
+                contentPadding = PaddingValues(0.dp),
                 colors = LiquidCardDefaults.colors(containerColor = Color.Transparent),
                 shape = RoundedRectangle(24.dp),
                 onClick = onOpenBadge,
@@ -706,23 +705,22 @@ fun HomeQuickAccessGroup(
                 }
 
                 LiquidButton(
+                    text = stringResource(if (isCustomizing) Res.string.ui_done else Res.string.ui_customize),
                     onClick = if (isCustomizing) onFinishCustomization else onToggleCustomization,
-                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 6.dp),
-                    minimumHeight = 36.dp,
-                    shape = Capsule(),
-                    containerColor = if (isCustomizing) colorScheme.primary else colorScheme.primaryContainer.copy(alpha = 0.45f),
-                    contentColor = if (isCustomizing) colorScheme.onPrimary else colorScheme.primary,
-                    border = null,
-                ) {
-                    if (isCustomizing) {
-                        Icon(LiquidIcons.Check, null, Modifier.size(14.dp))
-                    }
-                    Text(
-                        text = stringResource(if (isCustomizing) Res.string.ui_done else Res.string.ui_customize),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
+                    leadingIcon = if (isCustomizing) {
+                        {
+                            Icon(
+                                imageVector = LiquidIcons.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    variant = if (isCustomizing) LiquidButtonVariant.Primary else LiquidButtonVariant.Tonal,
+                    size = LiquidButtonSize.Small,
+                )
             }
         }
 

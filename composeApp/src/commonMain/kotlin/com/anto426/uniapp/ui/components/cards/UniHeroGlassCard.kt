@@ -5,6 +5,7 @@ import uniapp.composeapp.generated.resources.*
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -386,7 +387,7 @@ fun UniHeroPureGlassLens(
 ) {
     LiquidGlass(
         modifier = modifier,
-        backdropState = artworkBackdrop,
+        backdrop = artworkBackdrop,
         backdropPolicy = LiquidGlassBackdropPolicy.ExplicitFirst,
         shape = CircleShape,
         blurRadius = 3.dp,
@@ -522,7 +523,7 @@ fun UniHeroGlassCard(
                 cameraDistance = 14f * density
             },
         shape = shape,
-        contentPadding = 0.dp,
+        contentPadding = PaddingValues(0.dp),
         colors = LiquidCardDefaults.colors(containerColor = Color.Transparent),
         onClick = tapCard,
         onLongClick = longPressCard,

@@ -54,13 +54,16 @@ fun GradesScreen(
     val tabs = listOf(
         LiquidNavigationItem(
             label = stringResource(Res.string.ui_grades_real),
+            icon = LiquidIcons.Analytics,
         ),
         LiquidNavigationItem(
             label = stringResource(Res.string.ui_grades_tab_simula),
             badge = uiState.activeSimulatedCount.takeIf { it > 0 }?.toString(),
+            icon = LiquidIcons.Edit,
         ),
         LiquidNavigationItem(
             label = stringResource(Res.string.ui_grades_tab_obiettivo),
+            icon = LiquidIcons.Star,
         ),
     )
 

@@ -50,13 +50,16 @@ internal fun ProfessorExamDetailContent(
         LiquidNavigationItem(
             label = stringResource(Res.string.ui_professor_registered_students),
             badge = if (bookingsCount > 0) bookingsCount.toString() else null,
+            icon = LiquidIcons.AccountCircle,
         ),
         LiquidNavigationItem(
             label = stringResource(Res.string.ui_professor_commission),
             badge = if (item.commission.isNotEmpty()) item.commission.size.toString() else null,
+            icon = LiquidIcons.Badge,
         ),
         LiquidNavigationItem(
             label = stringResource(Res.string.ui_professor_exam_round_tab),
+            icon = LiquidIcons.Info,
         ),
     )
 

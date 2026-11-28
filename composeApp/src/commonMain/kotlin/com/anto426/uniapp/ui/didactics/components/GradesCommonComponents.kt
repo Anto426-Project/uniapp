@@ -43,6 +43,7 @@ import com.anto426.liquidmonet.components.buttons.button.LiquidButton
 import com.anto426.liquidmonet.components.buttons.button.LiquidButtonSize
 import com.anto426.liquidmonet.components.buttons.button.LiquidButtonVariant
 import com.anto426.liquidmonet.components.feedback.dialog.LiquidDialog
+import com.anto426.liquidmonet.components.inputs.numberfield.LiquidNumberField
 import com.anto426.liquidmonet.components.inputs.textfield.LiquidTextField
 import com.anto426.liquidmonet.components.interaction.liquidClickable
 import com.anto426.liquidmonet.components.selection.slider.LiquidSlider
@@ -346,14 +347,14 @@ fun AddCustomExamDialog(
                 placeholder = stringResource(Res.string.ui_grades_custom_exam_name_placeholder),
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = nameLabel },
             )
-            GradesSliderParameter(
+            LiquidNumberField(
+                value = cfu.toDouble(),
+                onValueChange = { cfu = it.roundToInt().coerceIn(1, 30) },
                 label = stringResource(Res.string.ui_grades_custom_exam_cfu),
-                formattedValue = "$cfu CFU",
-                value = cfu,
-                minValue = 1,
-                maxValue = 30,
-                onValueChange = { cfu = it },
-                accentColor = colors.tertiary,
+                range = 1.0..30.0,
+                step = 1.0,
+                decimals = 0,
+                suffix = "CFU",
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 GradesSliderParameter(

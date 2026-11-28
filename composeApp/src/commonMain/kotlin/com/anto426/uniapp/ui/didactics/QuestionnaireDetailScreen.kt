@@ -2,6 +2,7 @@
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.kyant.shapes.RoundedRectangle
@@ -15,6 +16,7 @@ import com.anto426.liquidmonet.components.buttons.button.LiquidButton
 import com.anto426.liquidmonet.components.cards.card.LiquidCard
 import com.anto426.liquidmonet.components.feedback.progressbar.LiquidLinearProgressIndicator
 import com.anto426.uniapp.didactics.presentation.QuestionnaireDetailUiState
+import com.anto426.uniapp.didactics.presentation.QuestionnaireStep
 import com.anto426.uniapp.ui.components.layout.UniAnimatedEntrance
 import com.anto426.uniapp.ui.components.layout.UniScreenLazyColumn
 import com.anto426.uniapp.ui.components.layout.uniListEntranceOrder
@@ -37,7 +39,7 @@ fun QuestionnaireDetailScreen(
         item(key = "survey-progress", contentType = "survey-progress") {
             LiquidCard(
                 shape = RoundedRectangle(24.dp),
-                contentPadding = 18.dp,
+                contentPadding = PaddingValues(18.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(uiState.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -71,7 +73,11 @@ fun QuestionnaireDetailScreen(
         item(key = "survey-submit", contentType = "survey-submit") {
             UniAnimatedEntrance(order = 0) {
                 LiquidButton(
-                    text = if (uiState.submitted) stringResource(Res.string.ui_questionnaire_submitted) else stringResource(Res.string.ui_questionnaire_submit),
+                    text = when {
+                        uiState.submitted -> stringResource(Res.string.ui_questionnaire_submitted)
+                        uiState.step == QuestionnaireStep.FIRST_QUESTION -> stringResource(Res.string.ui_questionnaire_continue)
+                        else -> stringResource(Res.string.ui_questionnaire_submit)
+                    },
                     onClick = onSubmit,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !uiState.submitted,

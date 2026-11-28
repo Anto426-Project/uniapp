@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.anto426.liquidmonet.components.navigation.navigationbar.LiquidNavigationItem
 import com.anto426.liquidmonet.components.navigation.tabbar.LiquidTabBar
+import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.uniapp.data.contract.LibraryCatalogBook
 import com.anto426.uniapp.data.contract.LibraryMovementItem
 import com.anto426.uniapp.data.contract.LibrarySpaceBooking
@@ -42,9 +43,18 @@ fun LibraryScreen(
     }
 
     val tabs = listOf(
-        LiquidNavigationItem(label = stringResource(Res.string.ui_library_tab_catalog)),
-        LiquidNavigationItem(label = stringResource(Res.string.ui_library_tab_loans)),
-        LiquidNavigationItem(label = stringResource(Res.string.ui_library_tab_spaces)),
+        LiquidNavigationItem(
+            label = stringResource(Res.string.ui_library_tab_catalog),
+            icon = LiquidIcons.MenuBook,
+        ),
+        LiquidNavigationItem(
+            label = stringResource(Res.string.ui_library_tab_loans),
+            icon = LiquidIcons.Assignment,
+        ),
+        LiquidNavigationItem(
+            label = stringResource(Res.string.ui_library_tab_spaces),
+            icon = LiquidIcons.Calendar,
+        ),
     )
 
     UniScreenColumn {
