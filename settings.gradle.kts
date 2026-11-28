@@ -34,6 +34,13 @@ val localUniSdk = providers.fileContents(
         .getProperty("uni-sdk.version")
 }
 
+val localDocEngineSdk = providers.fileContents(
+    layout.settingsDirectory.file(".sdk-binaries/local-doc-engine-sdk.properties"),
+).asText.orNull?.let { manifest ->
+    java.util.Properties().apply { manifest.reader().use(::load) }
+        .getProperty("doc-engine-sdk.version")
+}
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
 
@@ -42,6 +49,9 @@ dependencyResolutionManagement {
     }
     if (localUniSdk != null) {
         versionCatalogs.maybeCreate("libs").version("unisdk", localUniSdk)
+    }
+    if (localDocEngineSdk != null) {
+        versionCatalogs.maybeCreate("libs").version("doc-engine-sdk", localDocEngineSdk)
     }
 
     repositories {

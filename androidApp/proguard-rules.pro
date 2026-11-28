@@ -46,10 +46,6 @@
 -dontwarn coil3.**
 -keep,allowshrinking,allowobfuscation class coil3.** { *; }
 
-# ZScanner QR code scanning
--dontwarn io.github.namantonk.zscanner.**
--keep,allowshrinking,allowobfuscation class io.github.namantonk.zscanner.** { *; }
-
 # Firebase Messaging
 -dontwarn com.google.firebase.**
 -keep,allowshrinking,allowobfuscation class com.google.firebase.messaging.** { *; }

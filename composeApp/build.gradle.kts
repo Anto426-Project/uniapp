@@ -62,13 +62,16 @@ kotlin {
 
     sourceSets {
         androidMain.dependencies {
-            implementation(libs.zxing.core)
-            implementation(libs.zxing.cpp.android)
             implementation(libs.coil.gif)
             implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.camera.core)
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.lifecycle)
+            implementation(libs.androidx.camera.view)
             implementation(libs.androidx.compose.material3)
             implementation(libs.androidx.core.ktx)
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.zxing.core)
         }
 
         commonMain.dependencies {
@@ -86,6 +89,7 @@ kotlin {
             implementation(libs.unisdk)
             implementation(libs.secure.storage.sdk)
             implementation(libs.firebase.connector.sdk)
+            implementation(libs.doc.engine.sdk)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.contentNegotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
@@ -93,13 +97,13 @@ kotlin {
             implementation(libs.kotlinx.datetime)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
-            implementation(libs.zscanner)
             implementation(libs.qrose)
             implementation(libs.qrose.oned)
         }
 
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
+            implementation(libs.zscanner)
         }
 
         getByName("androidHostTest").dependencies {
@@ -127,12 +131,14 @@ fun loadLocalSdkManifest(path: String): Properties? = providers.fileContents(
 val localSdkManifests = mapOf(
     "liquid-monet" to loadLocalSdkManifest(".sdk-binaries/local-liquid-monet.properties"),
     "uni-sdk" to loadLocalSdkManifest(".sdk-binaries/local-uni-sdk.properties"),
+    "doc-engine-sdk" to loadLocalSdkManifest(".sdk-binaries/local-doc-engine-sdk.properties"),
 )
 val sdkDependencies = mapOf(
     "liquid-monet" to libs.liquid.monet.sdk.get(),
     "uni-sdk" to libs.unisdk.get(),
     "secure-storage-sdk" to libs.secure.storage.sdk.get(),
     "firebase-connector-sdk" to libs.firebase.connector.sdk.get(),
+    "doc-engine-sdk" to libs.doc.engine.sdk.get(),
 )
 val moduleMetadata = sdkDependencies.map { (name, dependency) ->
     val version = dependency.versionConstraint.requiredVersion

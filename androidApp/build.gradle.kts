@@ -73,6 +73,25 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // UniApp ships direct APKs: compress native libs and DEX to halve the download size.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+        dex {
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += listOf(
+                "DebugProbesKt.bin",
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/LICENSE*",
+                "/META-INF/NOTICE*",
+                "/META-INF/*.version",
+            )
+        }
+    }
 }
 
 dependencies {
