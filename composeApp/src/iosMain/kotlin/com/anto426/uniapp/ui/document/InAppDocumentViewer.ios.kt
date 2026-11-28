@@ -9,6 +9,7 @@ import androidx.compose.ui.viewinterop.UIKitView
 import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.uniapp.ui.document.viewer.DocumentViewerFloatingHeader
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.readValue
 import org.jetbrains.compose.resources.stringResource
 import platform.CoreGraphics.CGRectZero
 import platform.Foundation.NSURL
