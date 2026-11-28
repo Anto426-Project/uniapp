@@ -40,7 +40,7 @@ zxing = "3.5.4"
 robolectric = "4.18.1"
 
 # Published SDK versions. The binary downloader reads these exact versions.
-liquid-monet-sdk = "2.0.61"
+liquid-monet-sdk = "2.0.62"
 unisdk = "2.0.41"
 secure-storage-sdk = "1.0.17"
 firebase-connector-sdk = "1.0.11"
