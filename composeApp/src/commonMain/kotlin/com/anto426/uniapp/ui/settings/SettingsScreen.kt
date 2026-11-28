@@ -58,6 +58,7 @@ fun SettingsScreen(
     onAddAccount: () -> Unit = {},
     onOpenInfo: () -> Unit,
     onOpenTheme: () -> Unit,
+    onOpenNotifications: () -> Unit = {},
     onOpenUpdates: () -> Unit = {},
     onOpenDevices: () -> Unit = {},
     onOpenLanguage: () -> Unit = {},
@@ -65,7 +66,6 @@ fun SettingsScreen(
     onOpenReportBug: () -> Unit = {},
     onOpenLogin: () -> Unit = {},
     onSignOut: () -> Unit = onOpenLogin,
-    onNotificationsEnabledChange: (Boolean) -> Unit,
     onBiometricEnabledChange: (Boolean) -> Unit,
     onRequestSignOut: () -> Unit,
     onDismissSignOut: () -> Unit,
@@ -248,15 +248,34 @@ fun SettingsScreen(
             )
             UniInsetRow(
                 title = stringResource(Res.string.ui_push_notifications),
-                subtitle = stringResource(Res.string.ui_academic_alerts),
+                subtitle = stringResource(Res.string.nav_route_push_notifications_subtitle),
                 icon = LiquidIcons.Notifications,
                 iconTint = glassColors.warning,
+                onClick = onOpenNotifications,
                 showDivider = true,
                 trailingContent = {
-                    LiquidSwitch(
-                        checked = uiState.notificationsEnabled,
-                        onCheckedChange = onNotificationsEnabledChange,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LiquidBadge(
+                            text = stringResource(
+                                if (uiState.notificationsEnabled) {
+                                    Res.string.ui_notifications_status_on
+                                } else {
+                                    Res.string.ui_notifications_status_off
+                                },
+                            ),
+                            containerColor = (if (uiState.notificationsEnabled) glassColors.success else colorScheme.onSurfaceVariant).copy(alpha = 0.14f),
+                            contentColor = if (uiState.notificationsEnabled) glassColors.success else colorScheme.onSurfaceVariant,
+                        )
+                        Icon(
+                            imageVector = LiquidIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.48f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 },
             )
             UniInsetRow(

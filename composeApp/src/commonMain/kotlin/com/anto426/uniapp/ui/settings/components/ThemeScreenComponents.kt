@@ -60,6 +60,9 @@ import com.anto426.liquidmonet.components.menu.dropdownmenu.LiquidDropdownMenu
 import com.anto426.liquidmonet.components.menu.menuitem.LiquidMenuItem
 import com.anto426.liquidmonet.components.pickers.paletteselector.LiquidPaletteOption
 import com.anto426.liquidmonet.components.pickers.paletteselector.LiquidPaletteSelector
+import com.anto426.liquidmonet.components.selection.segmentedcontrol.LiquidSegment
+import com.anto426.liquidmonet.components.selection.segmentedcontrol.LiquidSegmentedControl
+import com.anto426.liquidmonet.components.selection.segmentedcontrol.LiquidSegmentedControlSize
 import com.anto426.liquidmonet.components.selection.slider.LiquidSlider
 import com.anto426.liquidmonet.components.selection.switch.LiquidSwitch
 import com.anto426.liquidmonet.glass.LiquidBackgroundEffect
@@ -209,20 +212,29 @@ private fun ThemeSectionLabel(text: String) {
 }
 
 /**
- * Tactile 3-up glass theme mode selector (System / Light / Dark) with crisp icon badges.
+ * Tactile 3-option LiquidSegmentedControl theme mode selector (System / Light / Dark).
  */
 @Composable
 internal fun ThemeModeVisualSection(
     selectedMode: AppThemeMode,
     onThemeModeSelected: (AppThemeMode) -> Unit,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val haptics = LocalHapticFeedback.current
-    val tileShape = remember { RoundedRectangle(20.dp) }
-    val modes = listOf(
-        Triple(AppThemeMode.System, stringResource(Res.string.ui_theme_mode_system), LiquidIcons.AutoMode),
-        Triple(AppThemeMode.Light, stringResource(Res.string.ui_theme_mode_light), LiquidIcons.LightMode),
-        Triple(AppThemeMode.Dark, stringResource(Res.string.ui_theme_mode_dark), LiquidIcons.DarkMode),
+    val modeOrder = remember {
+        listOf(AppThemeMode.System, AppThemeMode.Light, AppThemeMode.Dark)
+    }
+    val segments = listOf(
+        LiquidSegment(
+            label = stringResource(Res.string.ui_theme_mode_system),
+            icon = LiquidIcons.AutoMode,
+        ),
+        LiquidSegment(
+            label = stringResource(Res.string.ui_theme_mode_light),
+            icon = LiquidIcons.LightMode,
+        ),
+        LiquidSegment(
+            label = stringResource(Res.string.ui_theme_mode_dark),
+            icon = LiquidIcons.DarkMode,
+        ),
     )
 
     Column(
@@ -231,70 +243,15 @@ internal fun ThemeModeVisualSection(
     ) {
         ThemeSectionLabel(stringResource(Res.string.ui_theme_mode_group))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            modes.forEach { (mode, title, icon) ->
-                val isSelected = selectedMode == mode
-                LiquidCard(
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 88.dp)
-                        .semantics(mergeDescendants = true) {
-                            role = Role.RadioButton
-                            selected = isSelected
-                        },
-                    shape = tileShape,
-                    border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 0.75.dp,
-                        color = if (isSelected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.25f),
-                    ),
-                    colors = if (isSelected) {
-                        LiquidCardDefaults.colors(containerColor = colorScheme.primary.copy(alpha = 0.12f))
-                    } else {
-                        LiquidCardDefaults.colors()
-                    },
-                    onClick = {
-                        if (!isSelected) {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onThemeModeSelected(mode)
-                        }
-                    },
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.liquidIconContainer(
-                                containerSize = 36.dp,
-                                iconSize = 18.dp,
-                                containerColor = if (isSelected) {
-                                    colorScheme.primary.copy(alpha = 0.16f)
-                                } else {
-                                    colorScheme.onSurface.copy(alpha = 0.06f)
-                                },
-                                shape = CircleShape,
-                            ),
-                        )
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) colorScheme.primary else colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
+        LiquidSegmentedControl(
+            segments = segments,
+            selectedIndex = modeOrder.indexOf(selectedMode).coerceAtLeast(0),
+            onSegmentSelected = { index ->
+                val target = modeOrder[index]
+                if (target != selectedMode) onThemeModeSelected(target)
+            },
+            size = LiquidSegmentedControlSize.Medium,
+        )
     }
 }
 
