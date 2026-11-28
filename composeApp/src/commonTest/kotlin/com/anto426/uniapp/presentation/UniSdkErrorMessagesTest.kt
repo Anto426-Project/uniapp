@@ -10,6 +10,7 @@ class UniSdkErrorMessagesTest {
     @Test
     fun knownCodesHaveApplicationResources() {
         assertNotNull(sdkErrorResource("UNI_AUTH_INVALID_CREDENTIALS"))
+        assertNotNull(sdkErrorResource("UNI_TOO_MANY_ATTEMPTS"))
         assertNotNull(sdkErrorResource("UNI_TRANSPORT_BOOKING_UNVERIFIED"))
         assertNotNull(sdkErrorResource("UNI_LIBRARY_BOOKING_REJECTED"))
         assertNotNull(sdkErrorResource("UNI_LIBRARY_SESSION_EXPIRED"))

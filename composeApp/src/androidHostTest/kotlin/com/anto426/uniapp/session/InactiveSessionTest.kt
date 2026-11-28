@@ -11,8 +11,10 @@ import com.anto426.uniapp.data.local.EncryptedUniLocalDataStore
 import com.anto426.uniapp.data.local.LocalDataScope
 import com.anto426.uniapp.data.local.UniAppDataKeys
 import com.anto426.uniapp.session.model.AppSessionState
-import com.anto426.unisdk.backend.RemoteUniBackendService
-import com.anto426.unisdk.backend.UniBackendService
+import com.anto426.unisdk.UniClient
+import com.anto426.unisdk.UniClientConfig
+import com.anto426.unisdk.api.AuthApi
+import com.anto426.unisdk.api.TaxesApi
 import com.anto426.unisdk.errors.UniSdkErrorCode
 import com.anto426.unisdk.errors.UniSdkException
 import com.anto426.unisdk.model.LoginCareerOption
@@ -43,6 +45,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class InactiveSessionTest {
@@ -261,12 +264,13 @@ class InactiveSessionTest {
 
     private suspend fun withFixture(block: suspend Fixture.() -> Unit) {
         val client = HttpClient(MockEngine { error("Unexpected HTTP request") })
-        val fixture = Fixture(TestBackend(RemoteUniBackendService(client)))
+        val fixture = Fixture(TestBackend(UniClient(UniClientConfig(httpClient = client))))
         try {
             fixture.sessions.authenticate(fixture.credentials)
             fixture.block()
         } finally {
             fixture.sessions.shutdown()
+            fixture.backend.close()
             client.close()
         }
     }
@@ -317,50 +321,107 @@ class InactiveSessionTest {
         }
     }
 
-    private class TestBackend(delegate: UniBackendService) : UniBackendService by delegate {
+    @Test
+    fun switchingAccountsSyncsRotatedSessionTicketAndResumesWithoutInvalidation() = runTest {
+        val store = UniAccountStore(SecureStorageManager(MemorySecureStorageFactory(), "test"))
+        val localData = EncryptedUniLocalDataStore(store)
+        val rotatedTicketBytes = byteArrayOf(99)
+        var resumedTicketBytes: ByteArray? = null
+        val backend = TestBackend(UniClient())
+        backend.exportedTicket = { UniSessionTicket.restore(rotatedTicketBytes) }
+        backend.resumeWithTicket = { ticket, _ ->
+            resumedTicketBytes = ticket.export()
+            if (resumedTicketBytes.contentEquals(rotatedTicketBytes)) {
+                val session = UniSession::class.java.getDeclaredConstructor().newInstance()
+                SessionResumeResult.Resumed(
+                    session = session,
+                    ticket = UniSessionTicket.restore(rotatedTicketBytes),
+                    profile = UniUserProfile(
+                        id = "student-a",
+                        displayName = "Student A",
+                        degreeName = "Informatica",
+                        matricola = "1001",
+                        email = null,
+                        photoUrl = null,
+                        isGuest = false,
+                    ),
+                )
+            } else {
+                SessionResumeResult.ReauthenticationRequired
+            }
+        }
+        val controller = UniSessionController(backend, store, localData)
+
+        backend.nextProfileId = "student-a"
+        controller.authenticate(UniAccountCredentials("student.a", "secret-a"))
+        val accountA = (controller.state.value as AppSessionState.Authenticated).account
+
+        backend.nextProfileId = "student-b"
+        controller.signOut()
+        controller.authenticate(UniAccountCredentials("student.b", "secret-b"))
+        val accountB = (controller.state.value as AppSessionState.Authenticated).account
+        assertTrue(accountA.accountId != accountB.accountId)
+
+        // Switching back to Account A must send the synced rotated ticket (not the stale login ticket).
+        val switchedState = controller.activate(accountA.accountId)
+        assertTrue(switchedState is AppSessionState.Authenticated)
+        assertTrue(resumedTicketBytes.contentEquals(rotatedTicketBytes))
+    }
+
+    private class TestBackend(delegate: UniClient) : UniClient by delegate {
         var validate: suspend () -> Boolean = { error("Unexpected session validation") }
         var resume: suspend () -> SessionResumeResult = { error("An inactive session ticket must not be restored") }
+        var resumeWithTicket: (suspend (UniSessionTicket, UniCredentials) -> SessionResumeResult)? = null
+        var exportedTicket: (suspend (UniSession) -> UniSessionTicket)? = null
+        var nextProfileId: String = "student-id"
         var taxesLoader: suspend () -> com.anto426.unisdk.model.Taxes = { error("Unexpected loadTaxes") }
         var validationCalls = 0
             private set
         val closedSessions = mutableListOf<UniSession>()
         private var logins = 0
 
-        override suspend fun login(
-            credentials: UniCredentials,
-            selectedCareer: LoginCareerOption?,
-        ): AuthenticationResult.Authenticated {
-            logins += 1
-            // The SDK owns the opaque session constructor. Supply a local capability for this JVM test.
-            val session = UniSession::class.java.getDeclaredConstructor().newInstance()
-            return AuthenticationResult.Authenticated(
-                session = session,
-                ticket = UniSessionTicket.restore(byteArrayOf(logins.toByte())),
-                profile = UniUserProfile(
-                    id = "student-id",
-                    displayName = "Student",
-                    degreeName = "Informatica",
-                    matricola = "1234",
-                    email = null,
-                    photoUrl = null,
-                    isGuest = false,
-                ),
-            )
+        override val auth: AuthApi = object : AuthApi by delegate.auth {
+            override suspend fun login(
+                credentials: UniCredentials,
+                selectedCareer: LoginCareerOption?,
+            ): AuthenticationResult.Authenticated {
+                logins += 1
+                // The SDK owns the opaque session constructor. Supply a local capability for this JVM test.
+                val session = UniSession::class.java.getDeclaredConstructor().newInstance()
+                return AuthenticationResult.Authenticated(
+                    session = session,
+                    ticket = UniSessionTicket.restore(byteArrayOf(logins.toByte())),
+                    profile = UniUserProfile(
+                        id = nextProfileId,
+                        displayName = "Student",
+                        degreeName = "Informatica",
+                        matricola = "1234",
+                        email = null,
+                        photoUrl = null,
+                        isGuest = false,
+                    ),
+                )
+            }
+
+            override suspend fun isSessionValid(session: UniSession, credentials: UniCredentials): Boolean {
+                validationCalls += 1
+                return validate()
+            }
+
+            override suspend fun exportTicket(session: UniSession): UniSessionTicket =
+                exportedTicket?.invoke(session) ?: UniSessionTicket.restore(byteArrayOf(logins.toByte()))
+
+            override suspend fun resumeSession(ticket: UniSessionTicket, credentials: UniCredentials): SessionResumeResult =
+                resumeWithTicket?.invoke(ticket, credentials) ?: resume()
+
+            override suspend fun closeSession(session: UniSession) {
+                closedSessions += session
+            }
         }
 
-        override suspend fun isSessionValid(session: UniSession, credentials: UniCredentials): Boolean {
-            validationCalls += 1
-            return validate()
-        }
-
-        override suspend fun resumeSession(ticket: UniSessionTicket, credentials: UniCredentials): SessionResumeResult =
-            resume()
-
-        override suspend fun loadTaxes(session: UniSession, credentials: UniCredentials): com.anto426.unisdk.model.Taxes =
-            taxesLoader()
-
-        override suspend fun closeSession(session: UniSession) {
-            closedSessions += session
+        override val taxes: TaxesApi = object : TaxesApi by delegate.taxes {
+            override suspend fun loadTaxes(session: UniSession, credentials: UniCredentials): com.anto426.unisdk.model.Taxes =
+                taxesLoader()
         }
     }
 }

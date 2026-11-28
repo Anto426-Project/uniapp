@@ -46,8 +46,8 @@ import com.anto426.unisdk.model.SurveySaveRequest
 import com.anto426.unisdk.model.TaxInstallment
 import com.anto426.unisdk.model.Taxes
 import com.anto426.unisdk.model.UniversityNews
-import com.anto426.unisdk.transport.TransportBooking
-import com.anto426.unisdk.transport.TransportData
+import com.anto426.unisdk.model.TransportBooking
+import com.anto426.unisdk.model.TransportData
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -289,6 +289,7 @@ class FeatureViewModelTest : com.anto426.uniapp.testing.ResourceTest() {
 
     @Test
     fun questionnaireSubmissionUsesSelectedRemoteAnswerIds() = runViewModelTest {
+        var firstStageRequest: SurveySaveRequest? = null
         var savedRequest: SurveySaveRequest? = null
         val source = object : FakeUniAppDataSource() {
             override suspend fun loadStudentDetails(forceRefresh: Boolean) =
@@ -296,21 +297,44 @@ class FeatureViewModelTest : com.anto426.uniapp.testing.ResourceTest() {
 
             override suspend fun loadSurveyFirstPage(courseId: String, tagList: String) =
                 SurveyForm(
-                    userCompId = "user-comp",
+                    userCompId = "",
                     questCompId = "quest-comp",
                     pages = listOf(
                         SurveyPage(
-                            pageId = "page-1",
+                            pageId = "101",
                             questions = listOf(
                                 SurveyQuestion(
-                                    questionId = "question-1",
-                                    questionText = "Valutazione",
-                                    answers = listOf(SurveyAnswerOption("answer-1", "Ottimo")),
+                                    questionId = "201",
+                                    questionText = "Frequenti?",
+                                    answers = listOf(SurveyAnswerOption("301", "Sì")),
                                 ),
                             ),
                         ),
                     ),
                 )
+
+            override suspend fun loadSurveyQuestions(
+                courseId: String,
+                request: SurveySaveRequest,
+            ): SurveyForm {
+                firstStageRequest = request
+                return SurveyForm(
+                    userCompId = "quest-comp",
+                    questCompId = "quest-comp",
+                    pages = listOf(
+                        SurveyPage(
+                            pageId = "102",
+                            questions = listOf(
+                                SurveyQuestion(
+                                    questionId = "202",
+                                    questionText = "Valutazione",
+                                    answers = listOf(SurveyAnswerOption("302", "Ottimo")),
+                                ),
+                            ),
+                        ),
+                    ),
+                )
+            }
 
             override suspend fun saveSurvey(courseId: String, request: SurveySaveRequest): String {
                 savedRequest = request
@@ -327,11 +351,19 @@ class FeatureViewModelTest : com.anto426.uniapp.testing.ResourceTest() {
                 AppToastSink(messages::add),
             )
         advanceUntilIdle()
-        viewModel.selectAnswer("question-1", "answer-1", multipleChoice = false)
+        viewModel.selectAnswer("201", "301", multipleChoice = false)
         viewModel.submit()
         advanceUntilIdle()
 
-        assertEquals("answer-1", savedRequest?.surveyPageDtos?.single()?.ansBodyDto?.single()?.answerId)
+        assertEquals("301", firstStageRequest?.surveyPageDtos?.single()?.ansBodyDto?.single()?.answerId)
+        assertEquals(false, viewModel.uiState.value.submitted)
+        assertEquals("202", viewModel.uiState.value.survey?.pages?.single()?.questions?.single()?.questionId)
+
+        viewModel.selectAnswer("202", "302", multipleChoice = false)
+        viewModel.submit()
+        advanceUntilIdle()
+
+        assertEquals("302", savedRequest?.surveyPageDtos?.single()?.ansBodyDto?.single()?.answerId)
         assertEquals("Salvato", messages.single().resolveText())
         assertEquals(true, viewModel.uiState.value.submitted)
     }

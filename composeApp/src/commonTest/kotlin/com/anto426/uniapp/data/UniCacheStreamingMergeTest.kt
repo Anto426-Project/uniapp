@@ -9,9 +9,9 @@ import com.anto426.unisdk.model.ProfessorDashboard
 import com.anto426.unisdk.model.ProfessorSection
 import com.anto426.unisdk.model.UniversityContact
 import com.anto426.unisdk.model.UniversityNews
-import com.anto426.unisdk.transport.TransportBooking
-import com.anto426.unisdk.transport.TransportData
-import com.anto426.unisdk.transport.TransportRoute
+import com.anto426.unisdk.model.TransportBooking
+import com.anto426.unisdk.model.TransportData
+import com.anto426.unisdk.model.TransportRoute
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

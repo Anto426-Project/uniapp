@@ -1,9 +1,9 @@
 package com.anto426.uniapp.data
 
 import com.anto426.uniapp.data.contract.toReservations
-import com.anto426.unisdk.transport.TransportBooking
-import com.anto426.unisdk.transport.TransportData
-import com.anto426.unisdk.transport.TransportRoute
+import com.anto426.unisdk.model.TransportBooking
+import com.anto426.unisdk.model.TransportData
+import com.anto426.unisdk.model.TransportRoute
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

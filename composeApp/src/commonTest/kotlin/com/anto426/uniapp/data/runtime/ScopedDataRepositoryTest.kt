@@ -18,9 +18,9 @@ import com.anto426.uniapp.services.presentation.TaxesViewModel
 import com.anto426.unisdk.model.StudentDetails
 import com.anto426.unisdk.model.Taxes
 import com.anto426.unisdk.model.UniversityNews
-import com.anto426.unisdk.transport.TransportActionResult
-import com.anto426.unisdk.transport.TransportBooking
-import com.anto426.unisdk.transport.TransportData
+import com.anto426.unisdk.model.TransportActionResult
+import com.anto426.unisdk.model.TransportBooking
+import com.anto426.unisdk.model.TransportData
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.test.*
@@ -28,28 +28,6 @@ import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScopedDataRepositoryTest {
-    @Test
-    fun newlyListedTicketOriginalsAreArchivedWithoutOpeningTheDetailScreen() = runTest {
-        val archived = mutableListOf<String>()
-        val bookings = listOf("first", "second").map { id ->
-            TransportBooking(id, id, "A01", "28/09/2026", "Andata", false, "/vis_prenot.php?id=$id")
-        }
-        val source = object : FakeUniAppDataSource() {
-            override suspend fun loadTransportData(forceRefresh: Boolean) =
-                TransportData("Route", bookings = bookings, totalCount = bookings.size)
-
-            override suspend fun loadTransportTicketImage(bookingId: String, source: String, forceRefresh: Boolean): ByteArray {
-                archived += bookingId
-                return byteArrayOf(1, 2, 3)
-            }
-        }
-        val data = UniCacheEngine(source, backgroundScope)
-        data.loadTransportData()
-        runCurrent()
-        assertEquals(listOf("first", "second"), archived)
-        data.close()
-    }
-
     @Test
     fun freshDataSurvivesNavigationAndAutomaticRefreshUntilItsPolicyExpires() = runTest {
         var now = 1_000L

@@ -10,7 +10,8 @@ import com.anto426.uniapp.data.local.FakeUniLocalDataStore
 import com.anto426.uniapp.session.model.AppSessionState
 import com.anto426.uniapp.testing.ResourceTest
 import com.anto426.uniapp.testing.StorageTestFactory
-import com.anto426.unisdk.backend.RemoteUniBackendService
+import com.anto426.unisdk.UniClient
+import com.anto426.unisdk.UniClientConfig
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import kotlinx.coroutines.CompletableDeferred
@@ -25,7 +26,7 @@ class DemoAccountTest : ResourceTest() {
     @Test
     fun cancelledAccountActivationDoesNotLeaveSessionSwitching() = runTest {
         val client = HttpClient(MockEngine { error("Unexpected university request") })
-        val backend = RemoteUniBackendService(client)
+        val backend = UniClient(UniClientConfig(httpClient = client))
         val accounts = UniAccountStore(SecureStorageManager(StorageTestFactory(), "demo-cancel-switch"))
         val releaseNotificationBinding = CompletableDeferred<Unit>()
         try {
@@ -49,7 +50,7 @@ class DemoAccountTest : ResourceTest() {
     fun demoLoginRestoreAndSwitchNeverUseTheUniversityBackend() = runTest {
         var requests = 0
         val client = HttpClient(MockEngine { requests++; error("A demo account must never contact the university") })
-        val backend = RemoteUniBackendService(client)
+        val backend = UniClient(UniClientConfig(httpClient = client))
         val accounts = UniAccountStore(SecureStorageManager(StorageTestFactory(), "demo"))
         val local = FakeUniLocalDataStore()
         try {
@@ -70,7 +71,7 @@ class DemoAccountTest : ResourceTest() {
     @Test
     fun demoUsesTheSharedDeveloperProfileAndPersistsUpdatesWithoutChangingUniversityData() = runTest {
         val client = HttpClient(MockEngine { error("Unexpected university request") })
-        val backend = RemoteUniBackendService(client)
+        val backend = UniClient(UniClientConfig(httpClient = client))
         val accounts = UniAccountStore(SecureStorageManager(StorageTestFactory(), "demo-author"))
         val local = FakeUniLocalDataStore()
         val author = com.anto426.uniapp.project.model.GitHubAuthor(
@@ -109,7 +110,7 @@ class DemoAccountTest : ResourceTest() {
     fun incorrectDemoPasswordDoesNotFallThroughToRealAuthentication() = runTest {
         var requests = 0
         val client = HttpClient(MockEngine { requests++; error("Unexpected network") })
-        val backend = RemoteUniBackendService(client)
+        val backend = UniClient(UniClientConfig(httpClient = client))
         val accounts = UniAccountStore(SecureStorageManager(StorageTestFactory(), "demo"))
         try {
             val controller = UniSessionController(backend, accounts, FakeUniLocalDataStore())
@@ -139,7 +140,7 @@ class DemoAccountTest : ResourceTest() {
     @Test
     fun demoSharesPortraitWithAccountAvatarStoreAndCommonComponents() = runTest {
         val client = HttpClient(MockEngine { error("Unexpected network") })
-        val backend = RemoteUniBackendService(client)
+        val backend = UniClient(UniClientConfig(httpClient = client))
         val accounts = UniAccountStore(SecureStorageManager(StorageTestFactory(), "demo-avatars"))
         try {
             val controller = UniSessionController(backend, accounts, FakeUniLocalDataStore())

@@ -181,4 +181,61 @@ class ContactsViewModelTest : com.anto426.uniapp.testing.ResourceTest() {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun hidesContactsWithoutContactData() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val contacts = listOf(
+                UniversityContact(
+                    id = "c1",
+                    firstName = "Mario",
+                    lastName = "Rossi",
+                    displayName = "Mario Rossi",
+                    email = "mario@unimol.it",
+                    phones = emptyList(),
+                    organization = "Dipartimento",
+                    address = null,
+                    building = null,
+                    city = "Campobasso",
+                ),
+                UniversityContact(
+                    id = "c2",
+                    firstName = "Vuoto",
+                    lastName = "Contatto",
+                    displayName = "Contatto Vuoto",
+                    email = null,
+                    phones = emptyList(),
+                    organization = null,
+                    address = null,
+                    building = null,
+                    city = null,
+                ),
+                UniversityContact(
+                    id = "c3",
+                    firstName = "Senza",
+                    lastName = "Recapiti",
+                    displayName = "Senza Recapiti",
+                    email = null,
+                    phones = emptyList(),
+                    organization = "Dipartimento",
+                    address = null,
+                    building = null,
+                    city = "Termoli",
+                ),
+            )
+            val source = object : FakeUniAppDataSource() {
+                override suspend fun loadUniversityContacts(forceRefresh: Boolean): List<UniversityContact> = contacts
+            }
+
+            val viewModel = ContactsViewModel(source)
+            advanceUntilIdle()
+
+            assertEquals(1, viewModel.uiState.value.totalContactsCount)
+            assertEquals(listOf("Mario Rossi"), viewModel.uiState.value.visibleContacts.map { it.name })
+            assertEquals(listOf("Campobasso"), viewModel.uiState.value.categories)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
