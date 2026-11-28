@@ -411,6 +411,8 @@ class UniAccountStoreTest {
             .putString("migration.storage-reset-20260927", "complete")
         factory.open("test.vault.storage-reset")
             .putString("storage-reset-20260929", "complete")
+        factory.open("test.vault.storage-reset")
+            .putString("storage-reset-20261121", "complete")
 
         val current = createStore(listOf("new-installation"), factory, resetStorageForRelease = true)
         assertTrue(current.snapshot().accounts.isEmpty())

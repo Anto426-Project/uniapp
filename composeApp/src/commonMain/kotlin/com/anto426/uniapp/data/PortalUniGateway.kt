@@ -1095,6 +1095,6 @@ class PortalUniGateway(
     private data class CacheEnvelope(val schemaVersion: Int, val savedAtMillis: Long, val payload: String)
 
     private companion object {
-        const val CACHE_SCHEMA_VERSION = 3
+        const val CACHE_SCHEMA_VERSION = 4
     }
 }
