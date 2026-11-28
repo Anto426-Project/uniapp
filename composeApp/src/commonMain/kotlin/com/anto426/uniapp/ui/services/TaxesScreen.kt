@@ -25,6 +25,7 @@ import com.anto426.liquidmonet.components.display.sectionheader.LiquidSectionHea
 import com.anto426.liquidmonet.components.selection.chip.LiquidChip
 import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.liquidmonet.theme.LiquidGlassTheme
+import com.anto426.uniapp.data.contract.TaxPaymentData
 import com.anto426.uniapp.services.presentation.TaxesFilter
 import com.anto426.uniapp.services.presentation.TaxesUiState
 import com.anto426.uniapp.ui.components.display.UniCircularProgressRing
@@ -45,6 +46,7 @@ import uniapp.composeapp.generated.resources.*
 fun TaxesScreen(
     uiState: TaxesUiState,
     onFilterSelected: (TaxesFilter) -> Unit = {},
+    onPaymentClick: ((TaxPaymentData) -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val glassColors = LiquidGlassTheme.colors
@@ -235,7 +237,7 @@ fun TaxesScreen(
                                 title = stringResource(Res.string.ui_pending_section),
                                 subtitle = stringResource(Res.string.ui_pending_section_subtitle),
                             )
-                            TaxPaymentList(uiState.pendingPayments)
+                            TaxPaymentList(uiState.pendingPayments, onPaymentClick = onPaymentClick)
                         }
                     }
                 }
@@ -250,7 +252,7 @@ fun TaxesScreen(
                                 title = stringResource(Res.string.ui_paid_section),
                                 subtitle = "${stringResource(Res.string.ui_taxes_amount_paid_label)}: ${uiState.paidTotalLabel}",
                             )
-                            TaxPaymentList(uiState.paidPayments)
+                            TaxPaymentList(uiState.paidPayments, onPaymentClick = onPaymentClick)
                         }
                     }
                 }

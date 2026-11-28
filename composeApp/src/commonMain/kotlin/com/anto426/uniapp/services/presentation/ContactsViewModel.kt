@@ -38,7 +38,7 @@ class ContactsViewModel(
     private val dataObservation = sharedData.observeIn(viewModelScope, dataRequests, subscriptions = mutableUiState.subscriptionCount) { snapshot ->
         mutableUiState.value = mutableUiState.value.copy(loadState = mutableUiState.value.loadState.onRefresh(), errorMessage = null)
         try {
-            contacts = snapshot.require(UniDatasets.Contacts).toContacts()
+            contacts = snapshot.require(UniDatasets.Contacts).toContacts().filter(ContactData::hasData)
             updateCategories()
             publishState()
             snapshot.throwIfFailed()

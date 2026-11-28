@@ -16,6 +16,7 @@ import uniapp.composeapp.generated.resources.*
 fun TaxPaymentItem(
     data: TaxPaymentData,
     showDivider: Boolean = false,
+    onClick: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val glassColors = LiquidGlassTheme.colors
@@ -44,7 +45,9 @@ fun TaxPaymentItem(
         subtitle = subtitleText,
         icon = statusIcon,
         iconTint = statusColor,
+        onClick = onClick,
         showDivider = showDivider,
+        showTrailingChevron = onClick != null,
         trailingContent = {
             Text(
                 text = formatTaxCurrencyLabel(data.amount),
