@@ -4,9 +4,10 @@ import com.anto426.unisdk.model.AttendanceRecord
 import com.anto426.unisdk.model.ExamRound
 import com.anto426.unisdk.model.ProfessorDashboard
 import com.anto426.unisdk.model.ProfessorSection
+import com.anto426.unisdk.model.TransportBooking
+import com.anto426.unisdk.model.TransportData
 import com.anto426.unisdk.model.UniversityContact
 import com.anto426.unisdk.model.UniversityNews
-import com.anto426.unisdk.transport.TransportData
 
 /**
  * Pure, deterministic merge functions used by [PortalUniGateway] so streaming updates and
@@ -204,7 +205,7 @@ internal fun mergeTransportProgress(
     incoming: TransportData,
 ): TransportData {
     if (existing == null) return incoming
-    val mergedBookings = LinkedHashMap<String, com.anto426.unisdk.transport.TransportBooking>()
+    val mergedBookings = LinkedHashMap<String, TransportBooking>()
     incoming.bookings.forEach { booking -> mergedBookings[booking.id] = booking }
     existing.bookings.forEach { booking ->
         if (!mergedBookings.containsKey(booking.id)) {

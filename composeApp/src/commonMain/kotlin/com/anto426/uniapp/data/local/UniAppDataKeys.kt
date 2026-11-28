@@ -127,4 +127,5 @@ object UniAppDataKeys {
             defaultValue = null,
         )
     val PasswordRetryAfter = LocalDataKey("security.password-retry-after", Long.serializer(), 0L)
+    val CloudPreferencesBaseVersion = LocalDataKey("settings.cloud-preferences-version.v1", Long.serializer(), 0L)
 }

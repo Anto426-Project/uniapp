@@ -1,13 +1,13 @@
 package com.anto426.uniapp.data.contract
 
-import com.anto426.unisdk.transport.TransportActionResult
-import com.anto426.unisdk.transport.TransportBooking
-import com.anto426.unisdk.transport.TransportBookingRequest
-import com.anto426.unisdk.transport.TransportData
-import com.anto426.unisdk.transport.TransportDirection
-import com.anto426.unisdk.transport.TransportRoute
-import com.anto426.unisdk.transport.displayFor
-import com.anto426.unisdk.transport.parseTransportTravelDate
+import com.anto426.unisdk.model.TransportActionResult
+import com.anto426.unisdk.model.TransportBooking
+import com.anto426.unisdk.model.TransportBookingRequest
+import com.anto426.unisdk.model.TransportData
+import com.anto426.unisdk.model.TransportDirection
+import com.anto426.unisdk.model.TransportRoute
+import com.anto426.unisdk.model.displayFor
+import com.anto426.unisdk.model.parseTransportTravelDate
 
 internal fun buildTransportContract(data: TransportData): UniTransportContract {
     val reservations = data.toReservations()
@@ -30,6 +30,11 @@ internal fun buildTransportContract(data: TransportData): UniTransportContract {
         routes = data.availableRoutes.map(TransportRoute::toTransportRouteOption),
         bookedRequests = bookedTransportRequests(data.bookings),
         totalCount = data.totalCount,
+        subscriptions = data.subscriptions,
+        currentApplication = data.currentApplication,
+        applicationHistory = data.applicationHistory,
+        canSubmitApplication = data.canSubmitApplication,
+        notices = data.notices,
     )
 }
 
@@ -99,6 +104,7 @@ internal fun TransportData.toReservations(): List<TransportReservation> =
                 busNumber = "",
                 ticketUrl = booking.ticketUrl,
                 ticketNumber = booking.number,
+                cancellable = booking.cancellable,
             )
         }
 

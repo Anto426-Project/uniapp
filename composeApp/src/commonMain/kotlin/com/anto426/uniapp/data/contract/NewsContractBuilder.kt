@@ -168,12 +168,49 @@ object NewsContentFormatter {
         ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".bmp", ".avif",
     )
 
-    fun formatTitle(rawTitle: String): String =
-        toPlainText(rawTitle)
+    private val titleLeadingNoiseRegex = Regex(
+        """^(?:(?:\[(?:avviso|bando|news|comunicato|urgente|importante|evento)]|(?:avviso|news|comunicato)\s*[:\-–—]|\d{1,2}/\d{1,2}/\d{2,4}\s*[:\-–—]|\d{4}-\d{1,2}-\d{1,2}\s*[:\-–—])\s*)+""",
+        setOf(RegexOption.IGNORE_CASE),
+    )
+    private val titleEdgePunctuationRegex = Regex("""^[\-–—•:|/\s]+|[\-–—•:|/\s]+$""")
+    private val titlePreservedAcronyms = setOf(
+        "UNIMOL", "CFU", "PDF", "DSU", "ISEE", "MIUR", "MUR", "PEC", "SPID", "CIE",
+        "GPA", "LM", "L", "AA", "A.A.", "B1", "B2", "C1", "C2", "A1", "A2",
+        "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X",
+        "ERASMUS", "COVID", "GDPR", "EU", "UE", "PNRR", "CUS", "CLA", "STEM", "ITS", "TFA",
+    )
+
+    fun formatTitle(rawTitle: String): String {
+        val plain = toPlainText(rawTitle)
             .replace(markdownTitleSyntaxRegex, "")
             .replace(unicodeLineBreakRegex, " ")
             .replace(horizontalSpacesRegex, " ")
             .trim()
+        val stripped = plain
+            .replace(titleLeadingNoiseRegex, "")
+            .replace(titleEdgePunctuationRegex, "")
+            .replace(horizontalSpacesRegex, " ")
+            .trim()
+            .ifBlank { plain }
+        return normalizeTitleCasing(stripped)
+    }
+
+    private fun normalizeTitleCasing(text: String): String {
+        val letters = text.filter(Char::isLetter)
+        if (letters.length < 8) return text
+        val uppercaseRatio = letters.count(Char::isUpperCase).toFloat() / letters.length
+        if (uppercaseRatio < 0.78f) return text
+        return text.split(' ').mapIndexed { index, token ->
+            val bare = token.trim('(', ')', '[', ']', ',', ';', ':', '.', '"', '\'', '«', '»')
+            val upper = bare.uppercase()
+            when {
+                bare.isEmpty() -> token
+                upper in titlePreservedAcronyms || upper.startsWith("L-") || upper.startsWith("LM-") -> token.uppercase()
+                index == 0 -> token.lowercase().replaceFirstChar { it.titlecase() }
+                else -> token.lowercase()
+            }
+        }.joinToString(" ")
+    }
 
     fun toPlainText(raw: String): String {
         if (raw.isBlank()) return ""

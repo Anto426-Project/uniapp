@@ -46,6 +46,7 @@ import com.anto426.uniapp.data.contract.filterUpcomingExamRounds
 import com.anto426.uniapp.data.contract.resolveCourseDetailContract
 import com.anto426.uniapp.data.contract.stableUiId
 import com.anto426.uniapp.data.contract.toContacts
+import com.anto426.uniapp.data.contract.toQuestionnaireForm
 import com.anto426.uniapp.data.contract.toSdkRequest
 import com.anto426.uniapp.data.contract.toTripBookingOutcome
 import com.anto426.uniapp.didactics.data.GradeSimulationRepository
@@ -58,6 +59,19 @@ import com.anto426.uniapp.updates.model.UniAppUpdateManifest
 import com.anto426.unisdk.model.AppUpdateInfo
 import com.anto426.unisdk.model.CareerType
 import com.anto426.unisdk.model.LoginCareerOption
+import com.anto426.unisdk.model.TaxDetail
+import com.anto426.unisdk.model.TransportApplicationSubmission
+import com.anto426.unisdk.model.TransportCalendar
+import com.anto426.unisdk.model.TransportDirection
+import com.anto426.unisdk.model.TransportNotificationPreferences
+import com.anto426.unisdk.model.TransportNotificationsState
+import com.anto426.unisdk.model.TransportRequirements
+import com.anto426.unisdk.model.TransportSeatAlert
+import com.anto426.unisdk.model.TransportSubscriptionRecord
+import com.anto426.unisdk.model.TransportTripBookingOutcome
+import com.anto426.unisdk.model.TransportTripSelection
+import com.anto426.unisdk.model.UniversityDocumentPage
+import com.anto426.unisdk.model.UniversityDocumentSort
 import com.anto426.unisdk.model.UniversityNews
 import com.anto426.unisdk.platform.AppInfoProvider
 import com.anto426.unisdk.platform.ProjectInfo
@@ -117,21 +131,47 @@ class UniDidacticsDomain internal constructor(
     suspend fun prepareNews(news: List<UniversityNews>, dispatcher: CoroutineDispatcher = Dispatchers.Default): NewsFeed =
         engine.prepareNews(news, dispatcher)
 
+    suspend fun loadQuestionnairePages(
+        courseId: String,
+        form: QuestionnaireForm,
+        selectedAnswers: Map<String, Set<String>>,
+        freeTextAnswers: Map<String, String>,
+    ): QuestionnaireForm {
+        val request = buildQuestionnaireSaveRequest(
+            form = form,
+            selectedAnswers = selectedAnswers,
+            freeTextAnswers = freeTextAnswers,
+        )
+        return engine.loadSurveyQuestions(courseId, request).toQuestionnaireForm()
+    }
+
     suspend fun submitQuestionnaire(
         courseId: String,
         form: QuestionnaireForm,
         selectedAnswers: Map<String, Set<String>>,
         freeTextAnswers: Map<String, String>,
     ): String {
+        val request = buildQuestionnaireSaveRequest(
+            form = form,
+            selectedAnswers = selectedAnswers,
+            freeTextAnswers = freeTextAnswers,
+        )
+        return engine.saveSurvey(courseId, request)
+    }
+
+    private suspend fun buildQuestionnaireSaveRequest(
+        form: QuestionnaireForm,
+        selectedAnswers: Map<String, Set<String>>,
+        freeTextAnswers: Map<String, String>,
+    ): com.anto426.unisdk.model.SurveySaveRequest {
         val details = engine.loadStudentDetails()
         val studentId = listOfNotNull(details.stuId, details.matId, details.matricola)
             .firstOrNull { it.isNotBlank() }
             ?: error(getString(Res.string.msg_identificativo_studente_non_disponibile))
-        val userCompId = form.userCompId?.takeIf(String::isNotBlank)
-            ?: error(getString(Res.string.msg_identificativo_compilazione_non_disponibile))
         val questCompId = form.questCompId?.takeIf(String::isNotBlank)
             ?: error(getString(Res.string.msg_identificativo_questionario_non_disponibile))
-        val request = buildSurveySaveRequest(
+        val userCompId = form.userCompId?.takeIf(String::isNotBlank) ?: questCompId
+        return buildSurveySaveRequest(
             studentId = studentId,
             userCompId = userCompId,
             questCompId = questCompId,
@@ -139,7 +179,6 @@ class UniDidacticsDomain internal constructor(
             selectedAnswers = selectedAnswers,
             freeTextAnswers = freeTextAnswers,
         )
-        return engine.saveSurvey(courseId, request)
     }
 
     suspend fun toggleExamBooking(examId: String, today: LocalDate): String {
@@ -166,14 +205,48 @@ class UniTransportDomain internal constructor(
 ) {
     fun refresh(force: Boolean = false) = engine.refresh(listOf(UniDatasets.Transport), force)
 
-    suspend fun loadTicketImage(bookingId: String, source: String, forceRefresh: Boolean = false): ByteArray =
-        engine.loadTransportTicketImage(bookingId, source, forceRefresh)
-
     suspend fun bookTransport(request: TripBookingRequest): TripBookingOutcome =
         engine.bookTransport(request.toSdkRequest()).toTripBookingOutcome()
 
+    suspend fun bookTrips(
+        routeCode: String,
+        trips: List<TransportTripSelection>,
+    ): List<TransportTripBookingOutcome> = engine.bookTransportTrips(routeCode, trips)
+
     suspend fun deleteBooking(bookingId: String): TripBookingOutcome =
         engine.deleteTransportBooking(bookingId).toTripBookingOutcome()
+
+    suspend fun loadCalendar(routeCode: String): TransportCalendar =
+        engine.loadTransportCalendar(routeCode)
+
+    suspend fun requestSubscription(routeId: String): TransportSubscriptionRecord =
+        engine.requestTransportSubscription(routeId)
+
+    suspend fun loadSubscriptionPdfUrl(subscriptionId: String): String =
+        engine.loadTransportSubscriptionPdfUrl(subscriptionId)
+
+    suspend fun loadRequirements(): TransportRequirements =
+        engine.loadTransportRequirements()
+
+    suspend fun submitApplication(submission: TransportApplicationSubmission): String =
+        engine.submitTransportApplication(submission)
+
+    suspend fun cancelApplication(applicationNumber: String) =
+        engine.cancelTransportApplication(applicationNumber)
+
+    suspend fun loadNotifications(): TransportNotificationsState =
+        engine.loadTransportNotifications()
+
+    suspend fun saveNotificationPreferences(
+        preferences: TransportNotificationPreferences,
+    ): TransportNotificationPreferences = engine.saveTransportNotificationPreferences(preferences)
+
+    suspend fun setSeatAlert(
+        routeCode: String,
+        date: LocalDate,
+        direction: TransportDirection,
+        active: Boolean,
+    ): List<TransportSeatAlert> = engine.setTransportSeatAlert(routeCode, date, direction, active)
 }
 
 class UniLibraryDomain internal constructor(
@@ -243,6 +316,19 @@ class UniServicesDomain internal constructor(
 
     suspend fun disconnectAllOtherDevices(): String =
         engine.disconnectAllOtherDevices()
+
+    suspend fun loadTaxDetail(invoiceId: String, forceRefresh: Boolean = false): TaxDetail =
+        engine.loadTaxDetail(invoiceId, forceRefresh)
+
+    suspend fun loadTaxReceiptUrl(invoiceId: String, language: String = "it"): String =
+        engine.loadTaxReceiptUrl(invoiceId, language)
+
+    suspend fun searchDocuments(
+        query: String = "",
+        offset: Int = 0,
+        limit: Int = 30,
+        sort: UniversityDocumentSort = UniversityDocumentSort.RELEVANCE,
+    ): UniversityDocumentPage = engine.searchUniversityDocuments(query, offset, limit, sort)
 }
 
 class UniSystemDomain internal constructor(
@@ -357,6 +443,7 @@ internal fun UniDataSnapshot.academicContract(
 
 internal fun UniDataSnapshot.courseDetailContract(
     courseId: String,
+    today: LocalDate? = null,
 ): ResolvedCourseDetail =
     resolveCourseDetailContract(
         courseId = courseId,
@@ -364,6 +451,9 @@ internal fun UniDataSnapshot.courseDetailContract(
         studyPlan = value(UniDatasets.StudyPlan),
         career = value(UniDatasets.Career),
         contacts = value(UniDatasets.Contacts)?.toContacts(),
+        examRounds = value(UniDatasets.Exams).orEmpty(),
+        examStatistics = value(UniDatasets.ExamStatistics).orEmpty(),
+        today = today,
     )
 
 internal fun UniDataSnapshot.examsContract(

@@ -39,10 +39,14 @@ internal fun Taxes.toTaxPayments(): List<TaxPaymentData> =
     installments.map { installment ->
         TaxPaymentData(
             title = installment.title,
-            date = installment.deadline,
+            date = installment.paymentDate?.takeIf { installment.paid && it.isNotBlank() } ?: installment.deadline,
             amount = installment.amount,
             isPaid = installment.paid,
             iuv = "",
+            invoiceId = installment.invoiceId.orEmpty(),
+            academicYear = installment.academicYear,
+            debitDate = installment.debitDate,
+            paymentDate = installment.paymentDate,
         )
     }
 

@@ -4,8 +4,10 @@ import com.anto426.unisdk.model.Career
 import com.anto426.unisdk.model.CareerExam
 import com.anto426.unisdk.model.CourseSyllabus
 import com.anto426.unisdk.model.ExamRound
+import com.anto426.unisdk.model.ExamStatisticRecord
 import com.anto426.unisdk.model.StudyPlan
 import com.anto426.unisdk.model.StudyPlanCourse
+import kotlinx.datetime.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -292,6 +294,10 @@ internal fun StudyPlan.deduplicatedCourses(): List<StudyPlanCourse> {
                     ?: course.category?.trim()?.takeIf(String::isNotBlank),
                 completionDate = existing.completionDate?.trim()?.takeIf { it.isNotBlank() && it != "-" }
                     ?: course.completionDate?.trim()?.takeIf { it.isNotBlank() && it != "-" },
+                adId = existing.adId?.trim()?.takeIf(String::isNotBlank)
+                    ?: course.adId?.trim()?.takeIf(String::isNotBlank),
+                code = existing.code?.trim()?.takeIf(String::isNotBlank)
+                    ?: course.code?.trim()?.takeIf(String::isNotBlank),
             )
         }
     }
@@ -352,6 +358,8 @@ internal fun StudyPlan.toStudyYears(career: Career? = null): List<StudyYear> {
                 examDate = examDate,
                 year = yearNumber,
                 taf = course.category.orEmpty(),
+                adId = course.adId?.trim().orEmpty(),
+                code = course.code?.trim().orEmpty(),
             ) to yearNumber
         }
         .groupBy(Pair<StudyCourse, Int>::second)
@@ -419,6 +427,8 @@ internal fun CourseSyllabus.toStudyCourse(
         modalitaVerifica = modalitaVerifica.orEmpty(),
         prerequisiti = prerequisiti.orEmpty(),
         courseUrl = courseUrl,
+        adId = adId?.trim()?.takeIf(String::isNotBlank) ?: studyPlanCourse?.adId?.trim().orEmpty(),
+        code = adCod?.trim()?.takeIf(String::isNotBlank) ?: studyPlanCourse?.code?.trim().orEmpty(),
     )
 }
 
@@ -428,16 +438,147 @@ internal fun resolveCourseDetailContract(
     studyPlan: StudyPlan? = null,
     career: Career? = null,
     contacts: List<ContactData>? = null,
+    examRounds: List<ExamRound> = emptyList(),
+    examStatistics: List<ExamStatisticRecord> = emptyList(),
+    today: LocalDate? = null,
 ): ResolvedCourseDetail {
     val planCourse = studyPlan?.courses?.firstOrNull {
-        it.adsceId?.trim() == courseId.trim() || it.title.normalizeAcademicTitle() == syllabus.adDes.normalizeAcademicTitle()
+        it.adsceId?.trim() == courseId.trim() ||
+            it.adId?.trim() == courseId.trim() ||
+            it.title.normalizeAcademicTitle() == syllabus.adDes.normalizeAcademicTitle()
     }
     val careerExam = career?.exams?.filter(CareerExam::isPassedCareerExam)?.firstOrNull {
         it.adsceId?.trim() == courseId.trim() || it.name.normalizeAcademicTitle() == syllabus.adDes.normalizeAcademicTitle()
     }
     val course = syllabus.toStudyCourse(planCourse, careerExam)
     val professorContact = findMatchingProfessorContact(course.professor, contacts)
-    return ResolvedCourseDetail(course = course, professorContact = professorContact)
+    val matchedRounds = filterCourseExamRounds(
+        course = course,
+        courseId = courseId,
+        rounds = examRounds,
+        today = today,
+    )
+    val statistics = buildCourseExamStatistics(
+        course = course,
+        records = examStatistics,
+    )
+    return ResolvedCourseDetail(
+        course = course,
+        professorContact = professorContact,
+        examRounds = matchedRounds,
+        statistics = statistics,
+    )
+}
+
+internal fun filterCourseExamRounds(
+    course: StudyCourse,
+    courseId: String,
+    rounds: List<ExamRound>,
+    today: LocalDate? = null,
+): List<ExamSession> {
+    if (rounds.isEmpty()) return emptyList()
+    val upcoming = if (today != null) rounds.filterUpcomingExamRounds(today) else rounds
+    val candidateAdIds = listOf(course.adId, course.id, courseId)
+        .map(String::trim)
+        .filter(String::isNotBlank)
+        .toSet()
+    val candidateAdsceIds = listOf(course.id, courseId)
+        .map(String::trim)
+        .filter(String::isNotBlank)
+        .toSet()
+    val normalizedCourseName = course.name.normalizeAcademicTitle()
+
+    val matched = upcoming.filter { round ->
+        val roundAdId = round.adId?.trim()?.takeIf(String::isNotBlank)
+        val roundAdsceId = round.adsceId?.trim()?.takeIf(String::isNotBlank)
+        val idMatch = (roundAdId != null && roundAdId in candidateAdIds) ||
+            (roundAdsceId != null && roundAdsceId in candidateAdsceIds)
+        val titleMatch = normalizedCourseName.isNotBlank() &&
+            round.courseName.normalizeAcademicTitle() == normalizedCourseName
+        idMatch || titleMatch
+    }
+    return matched.toExamSessions(today)
+}
+
+internal fun buildCourseExamStatistics(
+    course: StudyCourse,
+    records: List<ExamStatisticRecord>,
+): CourseExamStatistics? {
+    if (records.isEmpty()) return null
+    val candidateCodes = listOf(course.code, course.adId, course.id)
+        .map(String::trim)
+        .filter(String::isNotBlank)
+        .distinct()
+    if (candidateCodes.isEmpty()) return null
+
+    var matchedCode: String? = null
+    var matchedRecords: List<ExamStatisticRecord> = emptyList()
+    for (candidate in candidateCodes) {
+        val found = records.filter { it.courseCode.trim().equals(candidate, ignoreCase = true) }
+        if (found.isNotEmpty()) {
+            matchedCode = candidate
+            matchedRecords = found
+            break
+        }
+    }
+    if (matchedRecords.isEmpty() || matchedCode == null) return null
+
+    val byYear = matchedRecords.groupBy { it.academicYear }.toList().sortedBy { it.first }
+    val totalGrades = IntArray(14)
+    val totalPunctuality = IntArray(4)
+    var totalPassed = 0
+    var totalNumericCount = 0
+    var totalRatingSum = 0L
+
+    val yearStats = byYear.map { (year, rows) ->
+        val gradeCounts = IntArray(14)
+        val punctualityCounts = IntArray(4)
+        var yearPassed = 0
+        var yearNumericCount = 0
+        var yearRatingSum = 0L
+
+        for (row in rows) {
+            if (row.count <= 0) continue
+            yearPassed += row.count
+            totalPassed += row.count
+
+            val delayBucket = row.delay.coerceIn(0, 3)
+            punctualityCounts[delayBucket] += row.count
+            totalPunctuality[delayBucket] += row.count
+
+            val averageValue = row.numericValueForAverage
+            if (row.isNumericGrade && averageValue != null) {
+                yearNumericCount += row.count
+                totalNumericCount += row.count
+                yearRatingSum += row.count.toLong() * averageValue.toLong()
+                totalRatingSum += row.count.toLong() * averageValue.toLong()
+                val gradeIdx = (row.rating - 18).coerceIn(0, 13)
+                gradeCounts[gradeIdx] += row.count
+                totalGrades[gradeIdx] += row.count
+            }
+        }
+
+        CourseExamYearStats(
+            academicYear = year,
+            passedCount = yearPassed,
+            averageGrade = if (yearNumericCount > 0) yearRatingSum.toDouble() / yearNumericCount else null,
+            gradeCounts = gradeCounts.toList(),
+            punctualityCounts = punctualityCounts.toList(),
+        )
+    }.filter { it.passedCount > 0 }
+
+    if (totalPassed <= 0 || yearStats.isEmpty()) return null
+
+    val isJudgementOnly = totalNumericCount == 0
+    return CourseExamStatistics(
+        courseCode = matchedCode,
+        isJudgementOnly = isJudgementOnly,
+        totalPassedCount = totalPassed,
+        overallAverageGrade = if (totalNumericCount > 0) totalRatingSum.toDouble() / totalNumericCount else null,
+        years = yearStats,
+        totalGradeCounts = totalGrades.toList(),
+        totalPunctualityCounts = totalPunctuality.toList(),
+    )
 }
 
 private fun String.toDisplayCourseTitle(): String {

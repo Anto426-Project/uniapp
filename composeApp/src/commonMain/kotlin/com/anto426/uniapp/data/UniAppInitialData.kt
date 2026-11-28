@@ -28,6 +28,7 @@ object UniAppInitialData {
     val studentServices = listOfNotNull(
         ServiceData(titleRes = Res.string.service_student_transport_title, subtitleRes = Res.string.service_student_transport_sub, icon = LiquidIcons.Time, id = "transport"),
         ServiceData(titleRes = Res.string.service_student_taxes_title, subtitleRes = Res.string.service_student_taxes_sub, icon = LiquidIcons.CreditCard, id = "taxes"),
+        ServiceData(titleRes = Res.string.service_student_documents_title, subtitleRes = Res.string.service_student_documents_sub, icon = LiquidIcons.Assignment, id = "documents"),
         ServiceData(titleRes = Res.string.service_student_contacts_title, subtitleRes = Res.string.service_student_contacts_sub, icon = LiquidIcons.AccountCircle, id = "contacts"),
         ServiceData(titleRes = Res.string.nav_route_news_title, subtitleRes = Res.string.nav_route_news_subtitle, icon = LiquidIcons.Notifications, id = "news"),
         libraryService,
@@ -43,6 +44,7 @@ object UniAppInitialData {
 
     val professorServices = listOfNotNull(
         ServiceData(titleRes = Res.string.service_prof_contacts_title, subtitleRes = Res.string.service_prof_contacts_sub, icon = LiquidIcons.AccountCircle, id = "contacts"),
+        ServiceData(titleRes = Res.string.service_student_documents_title, subtitleRes = Res.string.service_student_documents_sub, icon = LiquidIcons.Assignment, id = "documents"),
         libraryService,
     )
 

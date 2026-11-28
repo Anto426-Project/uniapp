@@ -149,6 +149,10 @@ class CodeGenerator {
     }
 }
 
+data class DecodedCode(val value: String, val format: CodeFormat, val canRegenerate: Boolean = true)
+
+enum class CodeFormat { Qr, Code128, Code39, Code93, Ean13, Ean8, UpcA, UpcE, Itf, Codabar, Unsupported }
+
 enum class BarcodeFormat { Code128, Code39, Code93, Ean13, Ean8, UpcA, UpcE, Itf, Codabar }
 enum class QrCodeStyle { Classic, Artistic }
 

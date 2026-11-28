@@ -16,41 +16,53 @@ import com.anto426.uniapp.data.contract.LibrarySpaceCalendar
 import com.anto426.uniapp.data.contract.LibrarySpaceSelection
 import com.anto426.uniapp.data.contract.LibraryTextParser
 import com.anto426.uniapp.session.model.AppSessionState
-import com.anto426.unisdk.backend.UniBackendService
+import com.anto426.unisdk.UniClient
+import com.anto426.unisdk.api.LibraryApi
 import com.anto426.unisdk.errors.UniSdkErrorCode
 import com.anto426.unisdk.errors.UniSdkException
-import com.anto426.unisdk.library.LibraryBook
-import com.anto426.unisdk.library.LibraryBookAction
-import com.anto426.unisdk.library.LibraryBookMovement
-import com.anto426.unisdk.library.LibraryBookRequestDraft
-import com.anto426.unisdk.library.LibraryBookingContext
-import com.anto426.unisdk.library.LibraryCalendar
-import com.anto426.unisdk.library.LibraryResourceBooking
-import com.anto426.unisdk.library.LibraryService
-import com.anto426.unisdk.library.LibrarySession
-import com.anto426.unisdk.library.LibrarySlot
 import com.anto426.unisdk.model.AttendanceRecord
 import com.anto426.unisdk.model.Career
 import com.anto426.unisdk.model.ConnectedDevice
 import com.anto426.unisdk.model.CourseSyllabus
 import com.anto426.unisdk.model.ExamRound
+import com.anto426.unisdk.model.ExamStatisticRecord
+import com.anto426.unisdk.model.LibraryBook
+import com.anto426.unisdk.model.LibraryBookAction
+import com.anto426.unisdk.model.LibraryBookMovement
+import com.anto426.unisdk.model.LibraryBookRequestDraft
+import com.anto426.unisdk.model.LibraryBookingContext
+import com.anto426.unisdk.model.LibraryCalendar
+import com.anto426.unisdk.model.LibraryResourceBooking
+import com.anto426.unisdk.model.LibrarySlot
 import com.anto426.unisdk.model.ProfessorDashboard
 import com.anto426.unisdk.model.StudentDetails
 import com.anto426.unisdk.model.StudyPlan
 import com.anto426.unisdk.model.SurveyCourse
 import com.anto426.unisdk.model.SurveyForm
 import com.anto426.unisdk.model.SurveySaveRequest
+import com.anto426.unisdk.model.TaxDetail
 import com.anto426.unisdk.model.Taxes
+import com.anto426.unisdk.model.TransportActionResult
+import com.anto426.unisdk.model.TransportApplicationSubmission
+import com.anto426.unisdk.model.TransportBookingRequest
+import com.anto426.unisdk.model.TransportCalendar
+import com.anto426.unisdk.model.TransportData
+import com.anto426.unisdk.model.TransportDirection
+import com.anto426.unisdk.model.TransportNotificationPreferences
+import com.anto426.unisdk.model.TransportNotificationsState
+import com.anto426.unisdk.model.TransportRequirements
+import com.anto426.unisdk.model.TransportSeatAlert
+import com.anto426.unisdk.model.TransportSubscriptionRecord
+import com.anto426.unisdk.model.TransportTripBookingOutcome
+import com.anto426.unisdk.model.TransportTripSelection
 import com.anto426.unisdk.model.UniversityContact
+import com.anto426.unisdk.model.UniversityDocumentPage
+import com.anto426.unisdk.model.UniversityDocumentSort
 import com.anto426.unisdk.model.UniversityNews
 import com.anto426.unisdk.platform.currentEpochMillis
+import com.anto426.unisdk.session.LibrarySession
 import com.anto426.unisdk.session.UniCredentials
 import com.anto426.unisdk.session.UniSession
-import com.anto426.unisdk.transport.TransportActionResult
-import com.anto426.unisdk.transport.TransportBookingRequest
-import com.anto426.unisdk.transport.TransportData
-import com.anto426.unisdk.transport.TransportService
-import com.anto426.unisdk.transport.TransportSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -78,7 +90,6 @@ class PortalUniGateway(
     private val requestLocks = mutableMapOf<String, Mutex>()
     private val savedAtGuard = Mutex()
     private val savedAtByKey = mutableMapOf<String, Long>()
-    private val newsArchiveSyncedAtByKey = mutableMapOf<String, Long>()
 
     // Opaque token vault for Sebina library session objects
     private data class OwnedLibraryHandle<T>(
@@ -111,16 +122,12 @@ class PortalUniGateway(
     }
 
     private suspend fun <T> ActiveAccountContext.backend(
-        block: suspend UniBackendService.(UniSession, UniCredentials) -> T,
+        block: suspend UniClient.(UniSession, UniCredentials) -> T,
     ): T = sessions.callAuthenticated(accountId, sessionState.account.activeProfileId, block)
-
-    private suspend fun <T> ActiveAccountContext.transport(
-        block: suspend TransportService.(TransportSession) -> T,
-    ): T = sessions.withTransportSession(accountId, sessionState.account.activeProfileId, block)
 
     private suspend fun <T> withAuthenticatedLibrary(
         retryOnExpiry: Boolean = true,
-        block: suspend LibraryService.(LibrarySession) -> T,
+        block: suspend LibraryApi.(LibrarySession) -> T,
     ): T {
         val context = activeContext()
         return sessions.withAuthenticatedLibrarySession(
@@ -159,20 +166,6 @@ class PortalUniGateway(
             ensureCurrent(context)
             return cached?.let { CachedValue(it.savedAtMillis, it.bytes as T) }
         }
-        if (request.id.startsWith("ticket-image/")) {
-            val bookingId = request.id.removePrefix("ticket-image/")
-            if (bookingId.isEmpty() || bookingId.length > 256) return null
-            val key = context.profileScopedKey(ticketImageCacheKey(bookingId))
-            val bytes = try {
-                accounts.readCachedData(context.accountId, key)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                null
-            }
-            ensureCurrent(context)
-            return bytes?.let { CachedValue(nowMillis(), it as T) }
-        }
         val key = request.cacheKey ?: return null
         val serializer = request.serializer ?: return null
         val value = try {
@@ -197,7 +190,7 @@ class PortalUniGateway(
             forceRefresh = forceRefresh,
         ) { context, _, emitValue ->
             context.backend { session, credentials ->
-                observeCareer(session, credentials).collect { emitValue(it) }
+                career.observeCareer(session, credentials).collect { emitValue(it) }
             }
         }
 
@@ -214,13 +207,23 @@ class PortalUniGateway(
             mergeFinal = { existing, incoming -> mergeProfessorDashboard(existing, incoming, isFinal = true) },
         ) { context, _, emitValue ->
             context.backend { session, credentials ->
-                observeProfessorDashboard(session, credentials).collect { emitValue(it) }
+                professor.observeDashboard(session, credentials).collect { emitValue(it) }
             }
         }
 
     override suspend fun loadStudyPlan(forceRefresh: Boolean): StudyPlan =
-        cached("study-plan", UniCachePolicies.StudyPlan, StudyPlan.serializer(), forceRefresh) { context ->
-            context.backend { session, credentials -> loadStudyPlan(session, credentials) }
+        cached("study-plan-v2", UniCachePolicies.StudyPlan, StudyPlan.serializer(), forceRefresh) { context ->
+            context.backend { session, credentials -> career.loadStudyPlan(session, credentials) }
+        }
+
+    override suspend fun loadExamStatistics(forceRefresh: Boolean): List<ExamStatisticRecord> =
+        cached(
+            "exam-statistics-v1",
+            UniCachePolicies.ExamStatistics,
+            ListSerializer(ExamStatisticRecord.serializer()),
+            forceRefresh,
+        ) { context ->
+            context.backend { session, credentials -> career.loadExamStatistics(session, credentials) }
         }
 
     override suspend fun loadExamRounds(forceRefresh: Boolean): List<ExamRound> =
@@ -236,40 +239,53 @@ class PortalUniGateway(
             mergeFinal = { _, incoming -> incoming },
         ) { context, _, emitValue ->
             context.backend { session, credentials ->
-                observeExamRounds(session, credentials).collect { emitValue(it) }
+                exams.observeExamRounds(session, credentials).collect { emitValue(it) }
             }
         }
 
     override suspend fun loadCourseSyllabus(adsceId: String, forceRefresh: Boolean): CourseSyllabus =
         cached(
-            datasetCacheKey("course-syllabus", adsceId),
+            datasetCacheKey("course-syllabus-v2", adsceId),
             UniCachePolicies.CourseSyllabus,
             CourseSyllabus.serializer(),
             forceRefresh,
-        ) { context -> context.backend { session, credentials -> loadCourseSyllabus(session, credentials, adsceId) } }
+        ) { context -> context.backend { session, credentials -> career.loadCourseSyllabus(session, credentials, adsceId) } }
 
     override suspend fun bookExamRound(round: ExamRound): String {
         val context = activeContext()
-        return context.backend { session, credentials -> bookExamRound(session, credentials, round) }.also {
+        return context.backend { session, credentials -> exams.bookExamRound(session, credentials, round) }.also {
             invalidate(context.accountId, context.profileScopedKey("exam-rounds"))
         }
     }
 
     override suspend fun cancelExamRound(round: ExamRound): String {
         val context = activeContext()
-        return context.backend { session, credentials -> cancelExamRound(session, credentials, round) }.also {
+        return context.backend { session, credentials -> exams.cancelExamRound(session, credentials, round) }.also {
             invalidate(context.accountId, context.profileScopedKey("exam-rounds"))
         }
     }
 
     override suspend fun loadTaxes(forceRefresh: Boolean): Taxes =
         cached("taxes", UniCachePolicies.Taxes, Taxes.serializer(), forceRefresh) { context ->
-            context.backend { session, credentials -> loadTaxes(session, credentials) }
+            context.backend { session, credentials -> taxes.loadTaxes(session, credentials) }
+        }
+
+    override suspend fun loadTaxDetail(invoiceId: String, forceRefresh: Boolean): TaxDetail =
+        cached(
+            datasetCacheKey("tax-detail", invoiceId),
+            UniCachePolicies.TaxDetail,
+            TaxDetail.serializer(),
+            forceRefresh,
+        ) { context -> context.backend { session, credentials -> taxes.loadTaxDetail(session, credentials, invoiceId) } }
+
+    override suspend fun loadTaxReceiptUrl(invoiceId: String, language: String): String =
+        activeContext().backend { session, credentials ->
+            taxes.loadTaxReceiptUrl(session, credentials, invoiceId, language)
         }
 
     override suspend fun loadStudentDetails(forceRefresh: Boolean): StudentDetails =
         cached("student-details-v2", UniCachePolicies.StudentDetails, StudentDetails.serializer(), forceRefresh) { context ->
-            context.backend { session, credentials -> loadStudentDetails(session, credentials) }
+            context.backend { session, credentials -> profile.loadStudentDetails(session, credentials) }
         }
 
     override suspend fun sharePortrait(source: String, bytes: ByteArray): ByteArray {
@@ -287,7 +303,7 @@ class PortalUniGateway(
                     return@withLock cached.bytes
                 }
                 try {
-                    val downloaded = context.backend { session, credentials -> loadProfileImage(session, credentials, source) }.also { bytes ->
+                    val downloaded = context.backend { session, credentials -> profile.loadProfileImage(session, credentials, source) }.also { bytes ->
                         ensureCurrent(context)
                         try {
                             accounts.writeProfileImage(context.accountId, source, nowMillis(), bytes)
@@ -313,21 +329,29 @@ class PortalUniGateway(
             UniCachePolicies.ConnectedDevices,
             ListSerializer(ConnectedDevice.serializer()),
             forceRefresh,
-        ) { context -> context.backend { session, credentials -> loadConnectedDevices(session, credentials) } }
+        ) { context -> context.backend { session, credentials -> profile.loadConnectedDevices(session, credentials) } }
 
     override suspend fun disconnectDevice(targetToken: String): String {
         val context = activeContext()
-        return context.backend { session, credentials -> disconnectDevice(session, credentials, targetToken) }.also {
+        return context.backend { session, credentials -> profile.disconnectDevice(session, credentials, targetToken) }.also {
             invalidate(context.accountId, context.profileScopedKey("connected-devices"))
         }
     }
 
     override suspend fun disconnectAllOtherDevices(): String {
         val context = activeContext()
-        return context.backend { session, credentials -> disconnectAllOtherDevices(session, credentials) }.also {
+        return context.backend { session, credentials -> profile.disconnectAllOtherDevices(session, credentials) }.also {
             invalidate(context.accountId, context.profileScopedKey("connected-devices"))
         }
     }
+
+    override suspend fun loadCloudPreferences(): com.anto426.unisdk.model.CloudPreferencesSnapshot =
+        activeContext().backend { session, credentials -> profile.loadCloudPreferences(session, credentials) }
+
+    override suspend fun saveCloudPreferences(
+        update: com.anto426.unisdk.model.CloudPreferencesUpdate,
+    ): com.anto426.unisdk.model.CloudPreferencesSaveResult =
+        activeContext().backend { session, credentials -> profile.saveCloudPreferences(session, credentials, update) }
 
     override suspend fun loadAttendanceHistory(forceRefresh: Boolean): List<AttendanceRecord> =
         cached(
@@ -336,7 +360,7 @@ class PortalUniGateway(
             ListSerializer(AttendanceRecord.serializer()),
             forceRefresh,
             mergeWithCached = { existing, incoming -> mergeAttendanceHistory(existing.orEmpty(), incoming) },
-        ) { context -> context.backend { session, credentials -> loadAttendanceHistory(session, credentials) } }
+        ) { context -> context.backend { session, credentials -> content.loadAttendanceHistory(session, credentials) } }
 
     override suspend fun registerAttendance(
         qrCode: String,
@@ -346,7 +370,7 @@ class PortalUniGateway(
     ): String {
         val context = activeContext()
         return context.backend { session, credentials ->
-            registerAttendance(
+            content.registerAttendance(
                 session = session,
                 credentials = credentials,
                 qrCode = qrCode,
@@ -370,23 +394,12 @@ class PortalUniGateway(
             forceRefresh = forceRefresh,
             mergeIntermediate = { existing, incoming -> mergeUniversityNews(existing.orEmpty(), incoming) },
             mergeFinal = { existing, incoming -> mergeUniversityNews(existing.orEmpty(), incoming) },
-        ) { context, cached, emitValue ->
-            val archiveKey = "${context.accountId}|${context.profileScopedKey("university-news-v3")}"
-            val lastArchiveSync = savedAtGuard.withLock { newsArchiveSyncedAtByKey[archiveKey] }
-            val hasCachedHistory = !cached.isNullOrEmpty()
-            val needsArchives = forceRefresh ||
-                !hasCachedHistory ||
-                lastArchiveSync == null ||
-                (nowMillis() - lastArchiveSync) !in 0 until NEWS_ARCHIVE_SYNC_INTERVAL_MILLIS
+        ) { context, _, emitValue ->
             context.backend { session, credentials ->
-                observeUniversityNews(
+                content.observeNews(
                     session = session,
                     credentials = credentials,
-                    includeArchives = needsArchives,
                 ).collect { emitValue(it) }
-            }
-            if (needsArchives) {
-                savedAtGuard.withLock { newsArchiveSyncedAtByKey[archiveKey] = nowMillis() }
             }
         }
 
@@ -397,7 +410,17 @@ class PortalUniGateway(
             ListSerializer(UniversityContact.serializer()),
             forceRefresh,
             mergeWithCached = { existing, incoming -> mergeUniversityContacts(existing.orEmpty(), incoming) },
-        ) { context -> context.backend { session, credentials -> loadUniversityContacts(session, credentials) } }
+        ) { context -> context.backend { session, credentials -> content.loadContacts(session, credentials) } }
+
+    override suspend fun searchUniversityDocuments(
+        query: String,
+        offset: Int,
+        limit: Int,
+        sort: UniversityDocumentSort,
+    ): UniversityDocumentPage =
+        activeContext().backend { session, credentials ->
+            documents.search(session, credentials, query, offset, limit, sort)
+        }
 
     override suspend fun loadSurveyCourses(forceRefresh: Boolean): List<SurveyCourse> =
         cached(
@@ -405,14 +428,17 @@ class PortalUniGateway(
             UniCachePolicies.SurveyCourses,
             ListSerializer(SurveyCourse.serializer()),
             forceRefresh,
-        ) { context -> context.backend { session, credentials -> loadSurveyCourses(session, credentials) } }
+        ) { context -> context.backend { session, credentials -> surveys.loadCourses(session, credentials) } }
 
     override suspend fun loadSurveyFirstPage(courseId: String, tagList: String): SurveyForm =
-        activeContext().backend { session, credentials -> loadSurveyFirstPage(session, credentials, courseId, tagList) }
+        activeContext().backend { session, credentials -> surveys.loadFirstPage(session, credentials, courseId, tagList) }
+
+    override suspend fun loadSurveyQuestions(courseId: String, request: SurveySaveRequest): SurveyForm =
+        activeContext().backend { session, credentials -> surveys.loadQuestions(session, credentials, courseId, request) }
 
     override suspend fun saveSurvey(courseId: String, request: SurveySaveRequest): String {
         val context = activeContext()
-        return context.backend { session, credentials -> saveSurvey(session, credentials, courseId, request) }.also {
+        return context.backend { session, credentials -> surveys.submit(session, credentials, courseId, request) }.also {
             invalidate(context.accountId, context.profileScopedKey("survey-courses"))
         }
     }
@@ -423,7 +449,7 @@ class PortalUniGateway(
             UniCachePolicies.SurveyStatus,
             Boolean.serializer(),
             forceRefresh,
-        ) { context -> context.backend { session, credentials -> loadSurveyCompilationStatus(session, credentials, adCod) } }
+        ) { context -> context.backend { session, credentials -> surveys.loadCompilationStatus(session, credentials, adCod) } }
 
     override suspend fun loadTransportData(forceRefresh: Boolean): TransportData =
         streamTransportData(forceRefresh).last()
@@ -437,79 +463,82 @@ class PortalUniGateway(
             requirePersistence = true,
             mergeIntermediate = { existing, incoming -> mergeTransportProgress(existing, incoming) },
             mergeFinal = { _, incoming -> incoming },
-            onSaved = { context, previous, current ->
-                val activeIds = current.bookings.mapTo(mutableSetOf()) { it.id }
-                previous?.bookings.orEmpty().asSequence()
-                    .map { it.id }
-                    .filterNot(activeIds::contains)
-                    .forEach { removedId ->
-                        val key = context.profileScopedKey(ticketImageCacheKey(removedId))
-                        requestLock(context.accountId, key).withLock {
-                            ensureCurrent(context)
-                            accounts.removeCachedData(context.accountId, key)
-                        }
-                    }
-            },
         ) { context, _, emitValue ->
-            context.transport { session ->
-                observeTransportData(session).collect { emitValue(it) }
+            context.backend { session, credentials ->
+                transport.observeData(session, credentials).collect { emitValue(it) }
             }
         }
-
-    override suspend fun loadTransportTicketImage(bookingId: String, source: String, forceRefresh: Boolean): ByteArray {
-        val context = activeContext()
-        val key = context.profileScopedKey(ticketImageCacheKey(bookingId))
-        return requestLock(context.accountId, key).withLock {
-            ensureCurrent(context)
-            val original = try {
-                accounts.readCachedData(context.accountId, key)
-            } catch (_: SecureStorageCorruptedException) {
-                runCatching { accounts.removeCachedData(context.accountId, key) }
-                null
-            } catch (_: SecureStorageDecodingException) {
-                runCatching { accounts.removeCachedData(context.accountId, key) }
-                null
-            }
-            ensureCurrent(context)
-            if (!forceRefresh && original != null) return@withLock original
-            try {
-                val downloaded = context.transport { session -> loadTransportTicketImage(session, source) }
-                ensureCurrent(context)
-                accounts.writeCachedData(context.accountId, key, downloaded)
-                ensureCurrent(context)
-                downloaded
-            } catch (error: CancellationException) { throw error }
-            catch (error: Exception) {
-                ensureCurrent(context)
-                original ?: throw error
-            }
-        }
-    }
-
-    private fun ticketImageCacheKey(bookingId: String): String {
-        require(bookingId.isNotEmpty() && bookingId.length <= 256)
-        return "ticket-image-v1-" + bookingId.encodeToByteArray().joinToString("") { it.toUByte().toString(16).padStart(2, '0') }
-    }
 
     override suspend fun bookTransport(request: TransportBookingRequest): TransportActionResult {
         val context = activeContext()
-        return context.transport { session -> bookTransport(session, request) }.also {
+        return context.backend { session, credentials -> transport.book(session, credentials, request) }.also {
+            safelyMarkTransportSnapshotStale(context)
+        }
+    }
+
+    override suspend fun bookTransportTrips(
+        routeCode: String,
+        trips: List<TransportTripSelection>,
+    ): List<TransportTripBookingOutcome> {
+        val context = activeContext()
+        return context.backend { session, credentials -> transport.bookTrips(session, credentials, routeCode, trips) }.also {
             safelyMarkTransportSnapshotStale(context)
         }
     }
 
     override suspend fun deleteTransportBooking(bookingId: String): TransportActionResult {
         val context = activeContext()
-        return context.transport { session -> deleteTransportBooking(session, bookingId) }.also {
-            val imageKey = context.profileScopedKey(ticketImageCacheKey(bookingId))
-            val imageRemoved = try {
-                requestLock(context.accountId, imageKey).withLock { accounts.removeCachedData(context.accountId, imageKey) }
-                true
-            } catch (error: CancellationException) { throw error }
-            catch (_: Exception) { false }
-            safelyMarkTransportSnapshotStale(context, removedBookingId = bookingId.takeIf { imageRemoved })
+        return context.backend { session, credentials -> transport.cancelBooking(session, credentials, bookingId) }.also {
+            safelyMarkTransportSnapshotStale(context, removedBookingId = bookingId)
         }
     }
+
+    override suspend fun loadTransportCalendar(routeCode: String): TransportCalendar =
+        activeContext().backend { session, credentials -> transport.loadCalendar(session, credentials, routeCode) }
+
+    override suspend fun requestTransportSubscription(routeId: String): TransportSubscriptionRecord {
+        val context = activeContext()
+        return context.backend { session, credentials -> transport.requestSubscription(session, credentials, routeId) }.also {
+            safelyMarkTransportSnapshotStale(context)
+        }
+    }
+
+    override suspend fun loadTransportSubscriptionPdfUrl(subscriptionId: String): String =
+        activeContext().backend { session, credentials -> transport.loadSubscriptionPdfUrl(session, credentials, subscriptionId) }
+
+    override suspend fun loadTransportRequirements(): TransportRequirements =
+        activeContext().backend { session, credentials -> transport.loadRequirements(session, credentials) }
+
+    override suspend fun submitTransportApplication(submission: TransportApplicationSubmission): String {
+        val context = activeContext()
+        return context.backend { session, credentials -> transport.submitApplication(session, credentials, submission) }.also {
+            safelyMarkTransportSnapshotStale(context)
+        }
+    }
+
+    override suspend fun cancelTransportApplication(applicationNumber: String) {
+        val context = activeContext()
+        context.backend { session, credentials -> transport.cancelApplication(session, credentials, applicationNumber) }
+        safelyMarkTransportSnapshotStale(context)
+    }
+
+    override suspend fun loadTransportNotifications(): TransportNotificationsState =
+        activeContext().backend { session, credentials -> transport.loadNotifications(session, credentials) }
+
+    override suspend fun saveTransportNotificationPreferences(
+        preferences: TransportNotificationPreferences,
+    ): TransportNotificationPreferences =
+        activeContext().backend { session, credentials -> transport.saveNotificationPreferences(session, credentials, preferences) }
+
+    override suspend fun setTransportSeatAlert(
+        routeCode: String,
+        date: LocalDate,
+        direction: TransportDirection,
+        active: Boolean,
+    ): List<TransportSeatAlert> =
+        activeContext().backend { session, credentials ->
+            transport.setSeatAlert(session, credentials, routeCode, date, direction, active)
+        }
 
     // ------------------------------------------------------------------------
     // Sebina Library Operations (Integrated Opaque Handle Vault)
@@ -1067,6 +1096,5 @@ class PortalUniGateway(
 
     private companion object {
         const val CACHE_SCHEMA_VERSION = 3
-        const val NEWS_ARCHIVE_SYNC_INTERVAL_MILLIS = 6L * 60L * 60_000L
     }
 }

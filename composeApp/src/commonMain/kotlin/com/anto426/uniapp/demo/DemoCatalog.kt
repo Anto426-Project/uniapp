@@ -1,7 +1,7 @@
 package com.anto426.uniapp.demo
 
 import com.anto426.unisdk.model.*
-import com.anto426.unisdk.transport.TransportData
+import com.anto426.unisdk.model.TransportData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

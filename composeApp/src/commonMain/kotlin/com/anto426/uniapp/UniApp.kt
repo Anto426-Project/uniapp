@@ -96,7 +96,7 @@ fun UniApp() {
             AppToastHost(
                 manager = toastManager,
                 modifier = Modifier.matchParentSize(),
-                backdropState = if (recordToastBackdrop) toastBackdrop else emptyBackdrop(),
+                backdrop = if (recordToastBackdrop) toastBackdrop else emptyBackdrop(),
             )
         }
     }

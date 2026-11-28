@@ -8,7 +8,7 @@ import com.anto426.uniapp.updates.model.InstalledAppBuild
 import com.anto426.uniapp.updates.model.UniAppUpdateManifest
 import com.anto426.uniapp.updates.platform.PlatformUpdateLaunchResult
 import com.anto426.uniapp.updates.platform.PlatformUpdateLauncher
-import com.anto426.unisdk.backend.UniBackendService
+import com.anto426.unisdk.api.UpdatesApi
 import com.anto426.unisdk.platform.APP_CHANNEL_STABLE
 import com.anto426.unisdk.platform.currentEpochMillis
 import kotlinx.coroutines.CancellationException
@@ -24,10 +24,10 @@ internal fun interface UniUpdateManifestLoader {
 }
 
 internal class SdkUniUpdateManifestLoader(
-    private val backend: UniBackendService,
+    private val updates: UpdatesApi,
 ) : UniUpdateManifestLoader {
     override suspend fun load(installedBuild: InstalledAppBuild): UniAppUpdateManifest? =
-        backend.loadAppUpdateInfo(
+        updates.loadAppUpdateInfo(
             currentVersion = installedBuild.versionName,
             currentVersionCode = installedBuild.versionCode,
             preferredUpdateChannel = APP_CHANNEL_STABLE,

@@ -12,18 +12,20 @@ import com.anto426.unisdk.model.Career
 import com.anto426.unisdk.model.ConnectedDevice
 import com.anto426.unisdk.model.CourseSyllabus
 import com.anto426.unisdk.model.ExamRound
+import com.anto426.unisdk.model.ExamStatisticRecord
 import com.anto426.unisdk.model.ProfessorDashboard
 import com.anto426.unisdk.model.StudentDetails
 import com.anto426.unisdk.model.StudyPlan
 import com.anto426.unisdk.model.SurveyCourse
 import com.anto426.unisdk.model.SurveyForm
 import com.anto426.unisdk.model.SurveySaveRequest
+import com.anto426.unisdk.model.TaxDetail
 import com.anto426.unisdk.model.Taxes
 import com.anto426.unisdk.model.UniversityContact
 import com.anto426.unisdk.model.UniversityNews
 import com.anto426.unisdk.platform.currentEpochMillis
-import com.anto426.unisdk.transport.TransportBookingRequest
-import com.anto426.unisdk.transport.TransportData
+import com.anto426.unisdk.model.TransportBookingRequest
+import com.anto426.unisdk.model.TransportData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -121,18 +123,19 @@ object UniCachePolicies {
     val AppUpdate = UniCachePolicy(minutes(15))
     val SurveyCourses = UniCachePolicy(minutes(30))
     val Attendance = UniCachePolicy(minutes(30))
-    val SurveyPage = UniCachePolicy(minutes(30))
+    val SurveyPage = UniCachePolicy(0L)
     val SurveyStatus = UniCachePolicy(minutes(30))
     val News = UniCachePolicy(minutes(2), retryDelayMillis = 30_000L)
     val Taxes = UniCachePolicy(hours(2))
+    val TaxDetail = UniCachePolicy(minutes(30))
     val StudyPlan = UniCachePolicy(hours(6))
     val Career = UniCachePolicy(hours(6))
+    val ExamStatistics = UniCachePolicy(hours(6))
     val StudentDetails = UniCachePolicy(hours(6))
     val GitHubProject = UniCachePolicy(hours(6))
     val Contacts = UniCachePolicy(hours(24))
     val ProfileImage = UniCachePolicy(hours(24 * 7))
     val CourseSyllabus = UniCachePolicy(hours(24 * 7))
-    val TicketImage = UniCachePolicy(hours(24 * 30))
 
     private fun minutes(value: Long): Long = value * 60_000L
     private fun hours(value: Long): Long = value * 60L * 60_000L
@@ -186,7 +189,9 @@ object UniDatasets {
     val Professor: UniDatasetKey<ProfessorDashboard> =
         UniDatasetKey("professor", "professor-dashboard", ProfessorDashboard.serializer(), UniCachePolicies.ProfessorDashboard, UniGateway::streamProfessorDashboard, UniGateway::loadProfessorDashboard)
     val StudyPlan: UniDatasetKey<com.anto426.unisdk.model.StudyPlan> =
-        UniDatasetKey("study-plan", "study-plan", com.anto426.unisdk.model.StudyPlan.serializer(), UniCachePolicies.StudyPlan, load = UniGateway::loadStudyPlan)
+        UniDatasetKey("study-plan", "study-plan-v2", com.anto426.unisdk.model.StudyPlan.serializer(), UniCachePolicies.StudyPlan, load = UniGateway::loadStudyPlan)
+    val ExamStatistics: UniDatasetKey<List<ExamStatisticRecord>> =
+        UniDatasetKey("exam-statistics", "exam-statistics-v1", ListSerializer(ExamStatisticRecord.serializer()), UniCachePolicies.ExamStatistics, load = UniGateway::loadExamStatistics)
     val Exams: UniDatasetKey<List<ExamRound>> =
         UniDatasetKey("exam-rounds", "exam-rounds", ListSerializer(ExamRound.serializer()), UniCachePolicies.ExamRounds, UniGateway::streamExamRounds, UniGateway::loadExamRounds)
     val Taxes: UniDatasetKey<com.anto426.unisdk.model.Taxes> =
@@ -211,8 +216,13 @@ object UniDatasets {
         UniDatasetKey("library-spaces", policy = UniCachePolicies.LibrarySpaces) { loadLibraryBookingOverview() }
 
     fun syllabus(id: String): UniDatasetKey<CourseSyllabus> =
-        UniDatasetKey("syllabus/$id", datasetCacheKey("course-syllabus", id), CourseSyllabus.serializer(), UniCachePolicies.CourseSyllabus) { force ->
+        UniDatasetKey("syllabus/$id", datasetCacheKey("course-syllabus-v2", id), CourseSyllabus.serializer(), UniCachePolicies.CourseSyllabus) { force ->
             loadCourseSyllabus(id, force)
+        }
+
+    fun taxDetail(invoiceId: String): UniDatasetKey<TaxDetail> =
+        UniDatasetKey("tax-detail/$invoiceId", datasetCacheKey("tax-detail", invoiceId), TaxDetail.serializer(), UniCachePolicies.TaxDetail) { force ->
+            loadTaxDetail(invoiceId, force)
         }
 
     fun surveyStatus(code: String): UniDatasetKey<Boolean> =
@@ -228,11 +238,6 @@ object UniDatasets {
     fun portrait(source: String): UniDatasetKey<ByteArray> =
         UniDatasetKey("portrait/$source", policy = UniCachePolicies.ProfileImage) { force ->
             loadProfileImage(source, force)
-        }
-
-    fun ticketImage(bookingId: String, source: String): UniDatasetKey<ByteArray> =
-        UniDatasetKey("ticket-image/$bookingId", policy = UniCachePolicies.TicketImage) { force ->
-            loadTransportTicketImage(bookingId, source, force)
         }
 
     fun libraryBook(bookId: String): UniDatasetKey<LibraryBookDetail> =
@@ -352,7 +357,6 @@ class UniCacheEngine(
     private val backgroundNetwork = Semaphore(backgroundConcurrency)
     private val entries = linkedMapOf<String, Entry<*>>()
     private var preloadJob: Job? = null
-    private var ticketArchiveJob: Job? = null
     private var closed = false
     private val scheduleRevision = MutableStateFlow(0L)
 
@@ -665,10 +669,6 @@ class UniCacheEngine(
         }
         if (!force && !invalidated && dueIn(entry) > 0) return@withLock null
         val effectiveForce = force || entry.invalidated
-        if (entry.request.id == UniDatasets.Transport.id) {
-            ticketArchiveJob?.cancel()
-            ticketArchiveJob = null
-        }
         entry.forcing = effectiveForce
         entry.invalidated = false
         entry.forcePending = false
@@ -804,32 +804,6 @@ class UniCacheEngine(
                         }
                     }
                     if (!again) {
-                        (result.getOrNull() as? TransportData)?.takeIf {
-                            entry.request.id == UniDatasets.Transport.id
-                        }?.let { data ->
-                            guard.withLock {
-                                ticketArchiveJob?.cancel()
-                                ticketArchiveJob = scope.launch {
-                                    for (booking in data.bookings) {
-                                        ensureActive()
-                                        if (booking.ticketUrl.isBlank()) continue
-                                        try {
-                                            backgroundNetwork.withPermit {
-                                                withTimeout(30_000L) {
-                                                    source.loadTransportTicketImage(booking.id, booking.ticketUrl)
-                                                }
-                                            }
-                                        } catch (error: kotlinx.coroutines.TimeoutCancellationException) {
-                                            // Retried on next refresh or detail view.
-                                        } catch (error: CancellationException) {
-                                            throw error
-                                        } catch (_: Exception) {
-                                            // Retried on next refresh or detail view.
-                                        }
-                                    }
-                                }
-                            }
-                        }
                         break
                     }
                 }
@@ -924,7 +898,6 @@ class UniCacheEngine(
         guard.withLock {
             closed = true
             preloadJob?.cancel()
-            ticketArchiveJob?.cancel()
             scope.cancel()
             entries.values.forEach { it.clear() }
             entries.clear()
@@ -936,6 +909,7 @@ class UniCacheEngine(
     override suspend fun loadCareer(forceRefresh: Boolean) = get(UniDatasets.Career, forceRefresh)
     override suspend fun loadProfessorDashboard(forceRefresh: Boolean) = get(UniDatasets.Professor, forceRefresh)
     override suspend fun loadStudyPlan(forceRefresh: Boolean) = get(UniDatasets.StudyPlan, forceRefresh)
+    override suspend fun loadExamStatistics(forceRefresh: Boolean) = get(UniDatasets.ExamStatistics, forceRefresh)
     override suspend fun loadExamRounds(forceRefresh: Boolean) = get(UniDatasets.Exams, forceRefresh)
     override suspend fun loadTaxes(forceRefresh: Boolean) = get(UniDatasets.Taxes, forceRefresh)
     override suspend fun loadStudentDetails(forceRefresh: Boolean) = get(UniDatasets.Student, forceRefresh)
@@ -944,14 +918,12 @@ class UniCacheEngine(
     override suspend fun loadUniversityNews(forceRefresh: Boolean) = get(UniDatasets.News, forceRefresh)
     override suspend fun loadUniversityContacts(forceRefresh: Boolean) = get(UniDatasets.Contacts, forceRefresh)
     override suspend fun loadSurveyCourses(forceRefresh: Boolean) = get(UniDatasets.Surveys, forceRefresh)
-    override suspend fun loadTransportTicketImage(bookingId: String, source: String, forceRefresh: Boolean) =
-        get(UniDatasets.ticketImage(bookingId, source), forceRefresh)
 
     override suspend fun loadTransportData(forceRefresh: Boolean) = get(UniDatasets.Transport, forceRefresh)
     override suspend fun loadCourseSyllabus(adsceId: String, forceRefresh: Boolean) = get(UniDatasets.syllabus(adsceId), forceRefresh)
     override suspend fun loadProfileImage(source: String, forceRefresh: Boolean) = get(UniDatasets.portrait(source), forceRefresh)
     override suspend fun loadSurveyCompilationStatus(adCod: String, forceRefresh: Boolean) = get(UniDatasets.surveyStatus(adCod), forceRefresh)
-    override suspend fun loadSurveyFirstPage(courseId: String, tagList: String) = get(UniDatasets.surveyPage(courseId, tagList), false)
+    override suspend fun loadSurveyFirstPage(courseId: String, tagList: String) = source.loadSurveyFirstPage(courseId, tagList)
 
     override suspend fun searchLibraryBooks(query: String, page: Int) = get(UniDatasets.libraryCatalog(query, page), false)
     override suspend fun loadLibraryBook(id: String) = get(UniDatasets.libraryBook(id), false)

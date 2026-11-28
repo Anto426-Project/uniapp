@@ -149,6 +149,8 @@ data class StudyCourse(
     val modalitaVerifica: String = "",
     val prerequisiti: String = "",
     val courseUrl: String? = null,
+    val adId: String = "",
+    val code: String = "",
 )
 
 data class StudyYear(
@@ -174,9 +176,34 @@ data class SimulationItem(
     val isCustom: Boolean = false,
 )
 
+@Immutable
+data class CourseExamYearStats(
+    val academicYear: Int,
+    val passedCount: Int,
+    val averageGrade: Double?,
+    val gradeCounts: List<Int>,
+    val punctualityCounts: List<Int>,
+) {
+    val academicYearLabel: String
+        get() = "$academicYear/${(academicYear + 1).toString().takeLast(2)}"
+}
+
+@Immutable
+data class CourseExamStatistics(
+    val courseCode: String,
+    val isJudgementOnly: Boolean,
+    val totalPassedCount: Int,
+    val overallAverageGrade: Double?,
+    val years: List<CourseExamYearStats>,
+    val totalGradeCounts: List<Int>,
+    val totalPunctualityCounts: List<Int>,
+)
+
 data class ResolvedCourseDetail(
     val course: StudyCourse,
     val professorContact: ContactData? = null,
+    val examRounds: List<ExamSession> = emptyList(),
+    val statistics: CourseExamStatistics? = null,
 )
 
 // ============================================================================
@@ -323,6 +350,10 @@ data class TaxPaymentData(
     val amount: String,
     val isPaid: Boolean,
     val iuv: String,
+    val invoiceId: String = "",
+    val academicYear: Int? = null,
+    val debitDate: String? = null,
+    val paymentDate: String? = null,
 )
 
 // ============================================================================
@@ -418,6 +449,11 @@ data class UniTransportContract(
     val routes: List<TransportRouteOption> = emptyList(),
     val bookedRequests: Set<TripBookingRequest> = emptySet(),
     val totalCount: Int = 0,
+    val subscriptions: List<com.anto426.unisdk.model.TransportSubscriptionRoute> = emptyList(),
+    val currentApplication: com.anto426.unisdk.model.TransportApplication? = null,
+    val applicationHistory: List<com.anto426.unisdk.model.TransportApplication> = emptyList(),
+    val canSubmitApplication: Boolean = false,
+    val notices: List<com.anto426.unisdk.model.TransportNotice> = emptyList(),
 )
 
 data class TransportDayGroup(
@@ -463,6 +499,7 @@ data class TransportReservation(
     val busNumber: String = "",
     val ticketUrl: String = "",
     val ticketNumber: String = "",
+    val cancellable: Boolean = true,
 )
 
 fun transportBookingWindow(today: LocalDate): List<LocalDate> =
@@ -701,6 +738,9 @@ data class ContactData(
 ) {
     val phoneNumbers: List<String>
         get() = (phones + phone).map(String::trim).filter(String::isNotBlank).distinct()
+
+    val hasData: Boolean
+        get() = email.isNotBlank() || phoneNumbers.isNotEmpty()
 
     val detailKey: String
         get() = listOf(id, name, email, department, address, building, city, office, *phoneNumbers.toTypedArray())

@@ -5,8 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import com.anto426.liquidmonet.components.feedback.toast.LiquidToastHost
+import com.anto426.liquidmonet.glass.emptyLiquidGlassBackdrop
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.emptyBackdrop
 import org.jetbrains.compose.resources.rememberResourceEnvironment
 
 /** The only Compose bridge between application feedback events and the Liquid toast renderer. */
@@ -14,13 +14,13 @@ import org.jetbrains.compose.resources.rememberResourceEnvironment
 fun AppToastHost(
     manager: AppToastManager,
     modifier: Modifier = Modifier,
-    backdropState: Backdrop = emptyBackdrop(),
+    backdrop: Backdrop = emptyLiquidGlassBackdrop(),
 ) {
     val environment = rememberResourceEnvironment()
     LaunchedEffect(manager, environment) { manager.bindPresentation(environment) }
     LiquidToastHost(
         state = manager.liquidState,
         modifier = modifier.graphicsLayer(clip = false),
-        backdropState = backdropState,
+        backdrop = backdrop,
     )
 }

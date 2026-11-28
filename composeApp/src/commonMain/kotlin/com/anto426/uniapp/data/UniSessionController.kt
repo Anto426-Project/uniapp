@@ -17,27 +17,25 @@ import com.anto426.uniapp.security.account.authorizeAccountRemoval
 import com.anto426.uniapp.security.biometric.BiometricAuthenticator
 import com.anto426.uniapp.security.password.verifyAppPassword
 import com.anto426.uniapp.session.model.AppSessionState
-import com.anto426.unisdk.backend.UniBackendService
+import com.anto426.unisdk.UniClient
+import com.anto426.unisdk.api.LibraryApi
 import com.anto426.unisdk.errors.UniSdkErrorCode
 import com.anto426.unisdk.errors.UniSdkException
 import com.anto426.unisdk.errors.uniSdkErrorCode
-import com.anto426.unisdk.library.LibraryService
-import com.anto426.unisdk.library.LibrarySession
-import com.anto426.unisdk.library.RemoteLibraryService
 import com.anto426.unisdk.model.Career
 import com.anto426.unisdk.model.LoginCareerOption
 import com.anto426.unisdk.platform.ProjectInfo
 import com.anto426.unisdk.platform.currentEpochMillis
 import com.anto426.unisdk.session.AuthenticationResult
+import com.anto426.unisdk.session.InvalidUniSessionException
 import com.anto426.unisdk.session.InvalidUniSessionTicketException
+import com.anto426.unisdk.session.LibrarySession
 import com.anto426.unisdk.session.SessionResumeResult
 import com.anto426.unisdk.session.UniCareerProfile
 import com.anto426.unisdk.session.UniCredentials
 import com.anto426.unisdk.session.UniSession
 import com.anto426.unisdk.session.UniSessionTicket
 import com.anto426.unisdk.session.UniUserProfile
-import com.anto426.unisdk.transport.TransportService
-import com.anto426.unisdk.transport.TransportSession
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -63,10 +61,9 @@ class InactiveAccountSessionException(accountId: String) :
     IllegalStateException("Account '$accountId' does not have an active RAM session")
 
 class UniSessionController internal constructor(
-    private val backend: UniBackendService,
+    private val client: UniClient,
     private val accountStore: UniAccountStore,
     private val localDataStore: UniLocalDataStore,
-    private val libraryService: LibraryService = RemoteLibraryService(),
     private val nowMillis: () -> Long = ::currentEpochMillis,
     private val prepareNotificationOwner: suspend (String?) -> Unit = {},
 ) {
@@ -311,6 +308,7 @@ class UniSessionController internal constructor(
     private suspend fun activateStoredAccount(accountId: String): AppSessionState {
         val account = accountStore.snapshot().accounts.first { it.accountId == accountId }
         val next = if (DemoAccount.isDemo(account)) {
+            runCatching { closeActiveSessionLocked() }
             accountStore.setActiveAccount(accountId)
             AppSessionState.Authenticated(refreshDemoProfileLocked(account))
         } else resumeAccountLocked(account)
@@ -430,10 +428,10 @@ class UniSessionController internal constructor(
             val liveSession = current.session
             if (liveSession != null) {
                 val revoked = withTimeoutOrNull(8_000L) {
-                    runCatching { backend.revokeSession(liveSession) }.isSuccess
+                    runCatching { client.auth.revokeSession(liveSession) }.isSuccess
                 } == true
                 if (!revoked) {
-                    runCatching { backend.closeSession(liveSession) }
+                    runCatching { client.auth.closeSession(liveSession) }
                 }
                 return
             }
@@ -441,7 +439,7 @@ class UniSessionController internal constructor(
         val storedTicket = runCatching { accountStore.loadSessionTicket(accountId) }.getOrNull()
         if (storedTicket != null) {
             withTimeoutOrNull(8_000L) {
-                runCatching { backend.revokeSessionTicket(storedTicket) }
+                runCatching { client.auth.revokeSessionTicket(storedTicket) }
             }
         }
         closeLibrarySessionForOwner(accountId)
@@ -457,7 +455,7 @@ class UniSessionController internal constructor(
             pendingProfileCatalog = emptyList()
             pendingProfileUsername = null
         }
-        return when (val result = backend.login(UniCredentials(credentials.username, credentials.password), selectedCareer)) {
+        return when (val result = client.auth.login(UniCredentials(credentials.username, credentials.password), selectedCareer)) {
             is AuthenticationResult.CareerSelectionRequired -> {
                 pendingProfileCatalog = result.careers
                 pendingProfileUsername = username
@@ -465,21 +463,21 @@ class UniSessionController internal constructor(
             }
             is AuthenticationResult.Authenticated -> {
                 if (!result.profile.matchesSelectedCareer(selectedCareer)) {
-                    runCatching { backend.closeSession(result.session) }
+                    runCatching { client.auth.closeSession(result.session) }
                     error(readAppString(Res.string.msg_il_portale_non_ha_attivato_il_profilo_selezionato))
                 }
                 val profile = result.profile.withProfileCatalog(pendingProfileCatalog, selectedCareer)
                 val account = try {
                     accountStore.persistAuthenticatedAccount(credentials, profile, result.ticket, preferredAccountId)
                 } catch (error: Throwable) {
-                    runCatching { backend.closeSession(result.session) }
+                    runCatching { client.auth.closeSession(result.session) }
                     throw error
                 }
                 pendingProfileCatalog = emptyList()
                 pendingProfileUsername = null
                 mutableAccountsRevision.value += 1
                 if (requiresBiometricUnlock(account.accountId)) {
-                    runCatching { backend.closeSession(result.session) }
+                    runCatching { client.auth.closeSession(result.session) }
                     AppSessionState.UnlockRequired(account)
                 } else {
                     installSessionLocked(ActiveSessionContext(account, profile, result.session))
@@ -507,7 +505,7 @@ class UniSessionController internal constructor(
             accountStore.withCredentials(account.accountId) { credentials ->
                 val result = try {
                     withTimeout(ONLINE_RESUME_TIMEOUT_MILLIS) {
-                        backend.resumeSession(ticket, credentials)
+                        client.auth.resumeSession(ticket, credentials)
                     }
                 } catch (timeout: TimeoutCancellationException) {
                     if (!currentCoroutineContext().isActive) throw timeout
@@ -525,7 +523,7 @@ class UniSessionController internal constructor(
                             (account.activeProfileId != null && selected == null) ||
                             !result.profile.matchesSelectedCareer(selected)
                         ) {
-                            runCatching { backend.closeSession(result.session) }
+                            runCatching { client.auth.closeSession(result.session) }
                             accountStore.clearSessionTicket(account.accountId)
                             return@withCredentials reauthenticationState(account)
                         }
@@ -535,7 +533,7 @@ class UniSessionController internal constructor(
                                 accountStore.setActiveAccount(account.accountId)
                             }
                         } catch (error: Throwable) {
-                            runCatching { backend.closeSession(result.session) }
+                            runCatching { client.auth.closeSession(result.session) }
                             throw error
                         }
                         installSessionLocked(ActiveSessionContext(updated, profile, result.session))
@@ -574,13 +572,13 @@ class UniSessionController internal constructor(
         val selected = account.profiles.firstOrNull { it.profileId == profileId }
             ?.toSdkLoginCareerOption() ?: throw IllegalArgumentException("Unknown account profile")
         return accountStore.withCredentials(account.accountId) { credentials ->
-            val result = backend.login(credentials, selected)
+            val result = client.auth.login(credentials, selected)
             val authenticated = result as? AuthenticationResult.Authenticated
                 ?: error(readAppString(Res.string.msg_il_portale_richiede_ancora_la_scelta_della_carriera))
             if (authenticated.profile.id != account.serverUserId ||
                 !authenticated.profile.matchesSelectedCareer(selected)
             ) {
-                runCatching { backend.closeSession(authenticated.session) }
+                runCatching { client.auth.closeSession(authenticated.session) }
                 error(readAppString(Res.string.msg_il_portale_ha_restituito_una_carriera_diversa))
             }
             val profile = authenticated.profile.withProfileCatalog(
@@ -590,11 +588,32 @@ class UniSessionController internal constructor(
             val updated = try {
                 accountStore.updateSession(account.accountId, profile, authenticated.ticket)
             } catch (error: Throwable) {
-                runCatching { backend.closeSession(authenticated.session) }
+                runCatching { client.auth.closeSession(authenticated.session) }
                 throw error
             }
             installSessionLocked(ActiveSessionContext(updated, profile, authenticated.session))
             updated
+        }
+    }
+
+    internal suspend fun persistRenewedSessionTicket(
+        session: UniSession,
+        ticket: UniSessionTicket,
+    ) {
+        val owner = lock.withLock {
+            activeSession?.takeIf { it.session === session }
+        } ?: return
+        runCatching {
+            accountStore.updateSession(owner.account.accountId, owner.profile, ticket)
+        }
+    }
+
+    private suspend fun syncSessionTicketBeforeClose(context: ActiveSessionContext) {
+        val liveSession = context.session ?: return
+        if (DemoAccount.isDemo(context.account)) return
+        val latestTicket = runCatching { client.auth.exportTicket(liveSession) }.getOrNull() ?: return
+        runCatching {
+            accountStore.updateSession(context.account.accountId, context.profile, latestTicket)
         }
     }
 
@@ -609,17 +628,24 @@ class UniSessionController internal constructor(
             }
             val previousLive = previous.session
             if (previousLive != null && previousLive !== next.session) {
-                runCatching { backend.closeSession(previousLive) }
+                syncSessionTicketBeforeClose(previous)
+                runCatching { client.auth.closeSession(previousLive) }
             }
         }
     }
 
-    private suspend fun closeActiveSessionLocked(accountId: String? = null) {
+    private suspend fun closeActiveSessionLocked(
+        accountId: String? = null,
+        syncTicket: Boolean = true,
+    ) {
         val current = activeSession ?: return
         if (accountId != null && current.account.accountId != accountId) return
         activeSession = null
         closeLibrarySessionForOwner(current.account.accountId)
-        current.session?.let { backend.closeSession(it) }
+        if (syncTicket) {
+            syncSessionTicketBeforeClose(current)
+        }
+        current.session?.let { client.auth.closeSession(it) }
     }
 
     private suspend fun closeLibrarySessionForOwner(accountId: String? = null) {
@@ -627,12 +653,12 @@ class UniSessionController internal constructor(
             val lib = activeLibrarySession
             if (lib != null && (accountId == null || lib.accountId == accountId)) {
                 activeLibrarySession = null
-                runCatching { libraryService.closeSession(lib.session) }
+                runCatching { client.library.closeSession(lib.session) }
             }
             if (accountId == null) {
                 val guest = guestLibrarySession
                 guestLibrarySession = null
-                if (guest != null) runCatching { libraryService.closeSession(guest) }
+                if (guest != null) runCatching { client.library.closeSession(guest) }
             }
         }
     }
@@ -640,15 +666,18 @@ class UniSessionController internal constructor(
     internal suspend fun <T> callAuthenticated(
         accountId: String,
         profileId: String?,
-        block: suspend UniBackendService.(UniSession, UniCredentials) -> T,
+        block: suspend UniClient.(UniSession, UniCredentials) -> T,
     ): T {
         val active = ensureLiveSession(accountId, profileId)
         val liveSession = checkNotNull(active.session)
         val value = accountStore.withCredentials(accountId) { credentials ->
             try {
-                backend.block(liveSession, credentials)
+                client.block(liveSession, credentials)
             } catch (error: UniSdkException) {
-                if (error.rejectsPrimarySession() && isConfirmedInactive(active, liveSession, credentials)) {
+                if (error !is InvalidUniSessionException &&
+                    error.rejectsPrimarySession() &&
+                    isConfirmedInactive(active, liveSession, credentials)
+                ) {
                     forgetInactiveSession(active)
                 }
                 throw error
@@ -687,7 +716,7 @@ class UniSessionController internal constructor(
                 accountStore.withCredentials(accountId) { credentials ->
                     val resumed = try {
                         withTimeout(ONLINE_RESUME_TIMEOUT_MILLIS) {
-                            backend.resumeSession(ticket, credentials)
+                            client.auth.resumeSession(ticket, credentials)
                         }
                     } catch (timeout: TimeoutCancellationException) {
                         if (!currentCoroutineContext().isActive) throw timeout
@@ -706,7 +735,7 @@ class UniSessionController internal constructor(
                                 (current.account.activeProfileId != null && selected == null) ||
                                 !resumed.profile.matchesSelectedCareer(selected)
                             ) {
-                                runCatching { backend.closeSession(resumed.session) }
+                                runCatching { client.auth.closeSession(resumed.session) }
                                 forgetInactiveSession(current)
                                 throw UniSdkException(UniSdkErrorCode.SESSION_EXPIRED_LOGIN_AGAIN)
                             }
@@ -715,13 +744,13 @@ class UniSessionController internal constructor(
                             try {
                                 accountStore.updateSession(accountId, profile, resumed.ticket)
                             } catch (error: Throwable) {
-                                runCatching { backend.closeSession(resumed.session) }
+                                runCatching { client.auth.closeSession(resumed.session) }
                                 throw error
                             }
                             lock.withLock {
                                 if (activeSession !== current || mutableState.value !is AppSessionState.Authenticated) {
                                     withContext(NonCancellable) {
-                                        runCatching { backend.closeSession(resumed.session) }
+                                        runCatching { client.auth.closeSession(resumed.session) }
                                     }
                                     throw CancellationException("The account or career changed while resuming session")
                                 }
@@ -776,28 +805,16 @@ class UniSessionController internal constructor(
         }
     }
 
-    internal suspend fun <T> withTransportSession(
-        accountId: String,
-        profileId: String?,
-        block: suspend TransportService.(TransportSession) -> T,
-    ): T = callAuthenticated(accountId, profileId) { session, credentials ->
-        val transport = openTransportSession(session, credentials)
-        try {
-            block(transport)
-        } finally {
-            withContext(NonCancellable) {
-                runCatching { closeTransportSession(transport) }
-            }
-        }
-    }
-
     private suspend fun isConfirmedInactive(
         active: ActiveSessionContext,
         liveSession: UniSession,
         credentials: UniCredentials,
     ): Boolean =
         try {
-            !backend.isSessionValid(liveSession, credentials)
+            !client.auth.isSessionValid(liveSession, credentials)
+        } catch (_: InvalidUniSessionException) {
+            // The local in-memory handle was closed during an account switch; never treat as remote revocation.
+            false
         } catch (error: UniSdkException) {
             error.rejectsPrimarySession()
         }
@@ -816,7 +833,7 @@ class UniSessionController internal constructor(
                     else -> state
                 }
                 try {
-                    closeActiveSessionLocked(account.accountId)
+                    closeActiveSessionLocked(account.accountId, syncTicket = false)
                 } finally {
                     prepareNotificationOwner(null)
                 }
@@ -826,13 +843,13 @@ class UniSessionController internal constructor(
 
     internal suspend fun <T> withLibraryGuestSession(
         retryOnExpiry: Boolean = true,
-        block: suspend LibraryService.(LibrarySession) -> T,
+        block: suspend LibraryApi.(LibrarySession) -> T,
     ): T = libraryLock.withLock {
-        val session = guestLibrarySession ?: libraryService.openGuestSession().also {
+        val session = guestLibrarySession ?: client.library.openGuestSession().also {
             guestLibrarySession = it
         }
         try {
-            libraryService.block(session)
+            client.library.block(session)
         } catch (error: UniSdkException) {
             if (!retryOnExpiry ||
                 (error.errorCode != UniSdkErrorCode.LIBRARY_SESSION_EXPIRED &&
@@ -841,9 +858,9 @@ class UniSessionController internal constructor(
                 throw error
             }
             guestLibrarySession = null
-            runCatching { libraryService.closeSession(session) }
-            val fresh = libraryService.openGuestSession().also { guestLibrarySession = it }
-            libraryService.block(fresh)
+            runCatching { client.library.closeSession(session) }
+            val fresh = client.library.openGuestSession().also { guestLibrarySession = it }
+            client.library.block(fresh)
         }
     }
 
@@ -851,7 +868,7 @@ class UniSessionController internal constructor(
         accountId: String,
         profileId: String?,
         retryOnExpiry: Boolean = true,
-        block: suspend LibraryService.(LibrarySession) -> T,
+        block: suspend LibraryApi.(LibrarySession) -> T,
     ): T {
         val active = activeContextFor(accountId, profileId)
         val result = libraryLock.withLock {
@@ -859,10 +876,10 @@ class UniSessionController internal constructor(
                 val previous = activeLibrarySession
                 if (previous != null) {
                     activeLibrarySession = null
-                    runCatching { libraryService.closeSession(previous.session) }
+                    runCatching { client.library.closeSession(previous.session) }
                 }
                 return accountStore.withCredentials(accountId) { credentials ->
-                    libraryService.openSession(credentials)
+                    client.library.openSession(credentials)
                 }.also { created ->
                     activeLibrarySession = LibrarySessionContext(accountId, profileId, created)
                 }
@@ -874,7 +891,7 @@ class UniSessionController internal constructor(
                 ?: openFresh()
 
             try {
-                libraryService.block(current)
+                client.library.block(current)
             } catch (error: UniSdkException) {
                 if (error.errorCode != UniSdkErrorCode.LIBRARY_SESSION_EXPIRED &&
                     error.errorCode != UniSdkErrorCode.LIBRARY_SESSION_INVALID
@@ -882,10 +899,10 @@ class UniSessionController internal constructor(
                     throw error
                 }
                 activeLibrarySession = null
-                runCatching { libraryService.closeSession(current) }
+                runCatching { client.library.closeSession(current) }
                 if (!retryOnExpiry) throw error
                 val fresh = openFresh()
-                libraryService.block(fresh)
+                client.library.block(fresh)
             }
         }
         ensureActiveContext(active)

@@ -28,9 +28,8 @@ import com.anto426.uniapp.notifications.runtime.AppNotificationManager
 import com.anto426.uniapp.session.model.AppSessionState
 import com.anto426.uniapp.updates.model.InstalledAppBuild
 import com.anto426.uniapp.updates.platform.rememberPlatformAppUpdateEnvironment
-import com.anto426.unisdk.backend.RemoteUniBackendService
-import com.anto426.unisdk.library.LibraryService
-import com.anto426.unisdk.library.RemoteLibraryService
+import com.anto426.unisdk.UniClient
+import com.anto426.unisdk.UniClientConfig
 import com.anto426.unisdk.platform.currentEpochMillis
 import com.anto426.unisdk.platform.registerPushNotificationsTokenProvider
 import kotlinx.coroutines.CancellationException
@@ -50,8 +49,7 @@ class UniAppRuntime internal constructor(
     private val accountStore: UniAccountStore,
     internal val updateController: UniUpdateManager,
     internal val notificationManager: AppNotificationManager,
-    private val backend: RemoteUniBackendService,
-    private val libraryService: LibraryService,
+    private val uniClient: UniClient,
     private val unregisterPushTokenProvider: () -> Unit,
 ) {
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -171,8 +169,7 @@ class UniAppRuntime internal constructor(
         cleanupScope.launch {
             try {
                 sessionController.shutdown()
-                backend.close()
-                libraryService.close()
+                uniClient.close()
             } finally {
                 cleanupScope.cancel()
             }
@@ -195,11 +192,17 @@ internal fun rememberUniAppRuntime(): UniAppRuntime {
     val holder = viewModel {
         val pushConnector = createPushNotificationConnector()
         val runtime = run {
-            val backend = RemoteUniBackendService()
-            val libraryService = RemoteLibraryService()
+            var sessionControllerRef: UniSessionController? = null
+            val uniClient = UniClient(
+                UniClientConfig(
+                    onSessionTicketUpdated = { session, ticket ->
+                        sessionControllerRef?.persistRenewedSessionTicket(session, ticket)
+                    },
+                ),
+            )
             val localDataStore = EncryptedUniLocalDataStore(accountStore)
             val notificationManager = AppNotificationManager(pushConnector, notificationPermissions)
-            val sessionController = UniSessionController(backend, accountStore, localDataStore, libraryService = libraryService) { accountId ->
+            val sessionController = UniSessionController(uniClient, accountStore, localDataStore) { accountId ->
                 val account = accountId?.let { id ->
                     accountStore.snapshot().accounts.firstOrNull { it.accountId == id }
                 }
@@ -212,7 +215,7 @@ internal fun rememberUniAppRuntime(): UniAppRuntime {
                     catch (_: Exception) { false }
                     notificationManager.bindOwner(account.accountId, consent)
                 }
-            }
+            }.also { sessionControllerRef = it }
             val unregisterPushTokenProvider =
                 registerPushNotificationsTokenProvider(notificationManager::backendToken)
             UniAppRuntime(
@@ -222,13 +225,12 @@ internal fun rememberUniAppRuntime(): UniAppRuntime {
                 accountStore = accountStore,
                 updateController =
                     UniUpdateManager(
-                        source = SdkUniUpdateManifestLoader(backend),
+                        source = SdkUniUpdateManifestLoader(uniClient.updates),
                         installedBuild = updateEnvironment.installedBuild,
                         launcher = updateEnvironment.launcher,
                     ),
                 notificationManager = notificationManager,
-                backend = backend,
-                libraryService = libraryService,
+                uniClient = uniClient,
                 unregisterPushTokenProvider = unregisterPushTokenProvider,
             )
         }
