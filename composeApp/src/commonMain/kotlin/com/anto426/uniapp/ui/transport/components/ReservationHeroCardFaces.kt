@@ -3,13 +3,13 @@ package com.anto426.uniapp.ui.transport.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +45,14 @@ fun ReservationHeroFrontFace(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isAndata = reservation.direction == TripDirection.ANDATA
+    val ticketCodeValue = reservation.ticketNumber.trim().ifBlank { reservation.id.trim() }
+    val stopText = formatReservationRouteLabel(reservation)
+    val headerSubtitle = when {
+        reservation.busNumber.isNotBlank() ->
+            stringResource(Res.string.ui_transport_shuttle_confirmed, reservation.busNumber)
+        ticketCodeValue.isNotBlank() -> "#$ticketCodeValue"
+        else -> stringResource(Res.string.ui_transport_ride_booked)
+    }
 
     Column(
         modifier = Modifier
@@ -53,31 +61,28 @@ fun ReservationHeroFrontFace(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        // Top Header
+        // Top Header (direction appears once here — never duplicated in center)
         ReservationHeroHeader(
             badgeText = if (isAndata) {
                 stringResource(Res.string.ui_transport_direction_andata)
             } else {
                 stringResource(Res.string.ui_transport_direction_ritorno)
             },
-            subtitle = if (reservation.busNumber.isNotBlank()) {
-                stringResource(Res.string.ui_transport_shuttle_confirmed, reservation.busNumber)
-            } else {
-                stringResource(Res.string.ui_transport_ride_booked)
-            },
+            subtitle = headerSubtitle,
             pillIcon = LiquidIcons.QrCode,
             pillIconDescription = stringResource(Res.string.ui_qr_code),
             pillText = stringResource(Res.string.ui_transport_quick_qr),
         )
 
-        // Center Content (flat tonal emblem — zero nested .liquidGlass inside UniHeroGlassCard)
+        // Center Content: Emblem + Focal Date/Time + Prominent Route
         Column(
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(72.dp)
+                    .size(68.dp)
                     .clip(CircleShape)
                     .background(colorScheme.primary.copy(alpha = 0.14f), CircleShape)
                     .border(1.dp, colorScheme.primary.copy(alpha = 0.24f), CircleShape),
@@ -87,7 +92,7 @@ fun ReservationHeroFrontFace(
                     imageVector = if (isAndata) LiquidIcons.ArrowForward else LiquidIcons.ArrowBack,
                     contentDescription = null,
                     tint = colorScheme.primary,
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(32.dp),
                 )
             }
 
@@ -101,6 +106,7 @@ fun ReservationHeroFrontFace(
                     fontWeight = FontWeight.Black,
                     color = colorScheme.onSurface,
                     letterSpacing = (-0.6).sp,
+                    maxLines = 1,
                 )
                 if (reservation.time.isNotBlank()) {
                     Text(
@@ -108,30 +114,32 @@ fun ReservationHeroFrontFace(
                         style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.primary,
+                        maxLines = 1,
                     )
                 }
             }
 
-            LiquidBadge(
-                text = if (isAndata) stringResource(Res.string.ui_trip_outbound) else stringResource(Res.string.ui_trip_return),
-                containerColor = colorScheme.primary.copy(alpha = 0.14f),
-                contentColor = colorScheme.primary,
-            )
-
-            if (reservation.departureStop.isNotBlank() || reservation.arrivalStop.isNotBlank()) {
-                val stopText = when {
-                    reservation.departureStop.isNotBlank() && reservation.arrivalStop.isNotBlank() ->
-                        "${reservation.departureStop} → ${reservation.arrivalStop}"
-                    else -> reservation.departureStop.ifBlank { reservation.arrivalStop }
-                }
+            if (stopText.isNotBlank()) {
                 Text(
                     text = stopText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp,
+                    ),
+                    color = colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+
+            if (reservation.busNumber.isNotBlank()) {
+                LiquidBadge(
+                    text = stringResource(Res.string.ui_transport_navetta_number, reservation.busNumber),
+                    containerColor = colorScheme.primary.copy(alpha = 0.14f),
+                    contentColor = colorScheme.primary,
                 )
             }
         }
@@ -155,6 +163,8 @@ fun ReservationHeroFrontFace(
                 color = colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                 fontWeight = FontWeight.Medium,
                 fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -166,6 +176,14 @@ fun ReservationHeroBackFace(
     code: DecodedCode?,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val isBarcodePlate = code != null && code.format != CodeFormat.Qr
+    val ticketCodeValue = reservation.ticketNumber.trim().ifBlank { reservation.id.trim() }
+    val stopText = formatReservationRouteLabel(reservation)
+    val tripRecap = listOf(
+        reservation.date.takeIf(String::isNotBlank),
+        reservation.time.takeIf(String::isNotBlank),
+        stopText.takeIf(String::isNotBlank),
+    ).filterNotNull().joinToString(" • ")
 
     Column(
         modifier = Modifier
@@ -183,18 +201,18 @@ fun ReservationHeroBackFace(
             pillText = stringResource(Res.string.ui_transport_quick_front),
         )
 
-        // Center: Scannable Theme-Tinted Ticket Code + Ticket Number
+        // Center: Scannable Ticket Code (UniThemedBarcodePlate already shows the monospace code inside)
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             TicketCodeImage(
                 code = code,
                 modifier = if (code?.format == CodeFormat.Qr) {
                     Modifier.size(156.dp)
                 } else {
-                    Modifier.fillMaxWidth().height(108.dp)
+                    Modifier.fillMaxWidth().height(118.dp)
                 },
             )
 
@@ -202,24 +220,30 @@ fun ReservationHeroBackFace(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text(
-                    text = reservation.ticketNumber.ifBlank { reservation.id },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = colorScheme.onSurface,
-                    letterSpacing = 1.6.sp,
-                )
+                if (!isBarcodePlate && ticketCodeValue.isNotBlank()) {
+                    Text(
+                        text = ticketCodeValue,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        color = colorScheme.onSurface,
+                        letterSpacing = 1.6.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
-                Text(
-                    text = stringResource(Res.string.ui_transport_reservation_back_instruction),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (tripRecap.isNotBlank()) {
+                    Text(
+                        text = tripRecap,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
 
@@ -242,9 +266,19 @@ fun ReservationHeroBackFace(
                 color = colorScheme.onSurface.copy(alpha = 0.78f),
                 fontWeight = FontWeight.Medium,
                 fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
+}
+
+private fun formatReservationRouteLabel(reservation: TransportReservation): String = when {
+    reservation.departureStop.isNotBlank() && reservation.arrivalStop.isNotBlank() ->
+        "${reservation.departureStop} → ${reservation.arrivalStop}"
+    reservation.departureStop.isNotBlank() -> reservation.departureStop
+    reservation.arrivalStop.isNotBlank() -> reservation.arrivalStop
+    else -> reservation.route
 }
 
 @Composable
@@ -296,7 +330,7 @@ private fun ReservationHeroHeader(
                 }
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     fontSize = 11.sp,
                     lineHeight = 14.sp,
                     color = colorScheme.onSurfaceVariant.copy(alpha = 0.80f),

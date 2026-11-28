@@ -2,13 +2,17 @@ package com.anto426.uniapp.ui.transport
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import com.anto426.liquidmonet.components.display.badge.LiquidBadge
 import com.anto426.liquidmonet.components.display.sectionheader.LiquidSectionHeader
 import com.anto426.liquidmonet.icons.LiquidIcons
-import com.anto426.uniapp.codes.CodeFormat
+import com.anto426.uniapp.codes.DecodedCode
 import com.anto426.uniapp.data.contract.TransportReservation
 import com.anto426.uniapp.data.contract.TripDirection
-import com.anto426.uniapp.transport.presentation.TicketImageUiState
 import com.anto426.uniapp.ui.components.cards.UniHeroFlipTrigger
 import com.anto426.uniapp.ui.components.cards.UniHeroGlassCard
 import com.anto426.uniapp.ui.components.display.UniInsetGroup
@@ -17,68 +21,106 @@ import com.anto426.uniapp.ui.components.layout.UniAnimatedEntrance
 import com.anto426.uniapp.ui.components.layout.UniScreenColumn
 import com.anto426.uniapp.ui.transport.components.ReservationHeroBackFace
 import com.anto426.uniapp.ui.transport.components.ReservationHeroFrontFace
-import com.anto426.uniapp.ui.transport.components.TransportTicketActions
 import org.jetbrains.compose.resources.stringResource
 import uniapp.composeapp.generated.resources.*
 
+private data class ReservationDetailRowSpec(
+    val title: String,
+    val value: String,
+    val icon: ImageVector,
+    val tint: Color,
+    val copyable: Boolean = false,
+)
+
+@Suppress("DEPRECATION")
 @Composable
 fun ReservationDetailScreen(
     reservation: TransportReservation,
-    imageState: TicketImageUiState,
-    onReloadImage: () -> Unit,
+    ticketCode: DecodedCode?,
+    onCopied: (String) -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val clipboard = LocalClipboardManager.current
+    val copyLabel = stringResource(Res.string.ui_tax_pagopa_copy)
     val isAndata = reservation.direction == TripDirection.ANDATA
 
-    val routeDisplayLabel = when {
-        reservation.departureStop.isNotBlank() && reservation.arrivalStop.isNotBlank() ->
-            "${reservation.departureStop} → ${reservation.arrivalStop}"
-        reservation.departureStop.isNotBlank() -> reservation.departureStop
-        else -> reservation.route
-    }
+    val hasBothStops = reservation.departureStop.isNotBlank() && reservation.arrivalStop.isNotBlank()
+    val fallbackRouteLabel = reservation.departureStop
+        .ifBlank { reservation.arrivalStop }
+        .ifBlank { reservation.route }
+    val ticketCodeValue = reservation.ticketNumber.trim().ifBlank { reservation.id.trim() }
 
     val detailRows = buildList {
+        if (hasBothStops) {
+            add(
+                ReservationDetailRowSpec(
+                    title = stringResource(Res.string.ui_trip_departure_stop),
+                    value = reservation.departureStop,
+                    icon = LiquidIcons.ArrowForward,
+                    tint = colorScheme.primary,
+                ),
+            )
+            add(
+                ReservationDetailRowSpec(
+                    title = stringResource(Res.string.ui_trip_arrival_stop),
+                    value = reservation.arrivalStop,
+                    icon = LiquidIcons.NavigationBar,
+                    tint = colorScheme.tertiary,
+                ),
+            )
+        } else if (fallbackRouteLabel.isNotBlank()) {
+            add(
+                ReservationDetailRowSpec(
+                    title = stringResource(Res.string.ui_trip_route),
+                    value = fallbackRouteLabel,
+                    icon = LiquidIcons.NavigationBar,
+                    tint = colorScheme.primary,
+                ),
+            )
+        }
+
         add(
-            Triple(
-                stringResource(Res.string.ui_trip_route),
-                routeDisplayLabel,
-                LiquidIcons.NavigationBar to colorScheme.primary,
-            ),
-        )
-        add(
-            Triple(
-                stringResource(Res.string.ui_transport_trip_date),
-                reservation.date.ifBlank { stringResource(Res.string.ui_transport_date_unavailable) } +
+            ReservationDetailRowSpec(
+                title = stringResource(Res.string.ui_transport_trip_date),
+                value = reservation.date.ifBlank { stringResource(Res.string.ui_transport_date_unavailable) } +
                     reservation.time.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty(),
-                LiquidIcons.Calendar to colorScheme.primary,
+                icon = LiquidIcons.Calendar,
+                tint = colorScheme.primary,
             ),
         )
+
         add(
-            Triple(
-                stringResource(Res.string.ui_transport_direction_title),
-                if (isAndata) {
+            ReservationDetailRowSpec(
+                title = stringResource(Res.string.ui_transport_direction_title),
+                value = if (isAndata) {
                     stringResource(Res.string.ui_trip_outbound)
                 } else {
                     stringResource(Res.string.ui_trip_return)
                 },
-                (if (isAndata) LiquidIcons.ArrowForward else LiquidIcons.ArrowBack) to colorScheme.secondary,
+                icon = if (isAndata) LiquidIcons.ArrowForward else LiquidIcons.ArrowBack,
+                tint = colorScheme.secondary,
             ),
         )
+
         if (reservation.busNumber.isNotBlank()) {
             add(
-                Triple(
-                    stringResource(Res.string.ui_trip_bus_assigned),
-                    stringResource(Res.string.ui_transport_navetta_number, reservation.busNumber),
-                    LiquidIcons.Badge to colorScheme.primary,
+                ReservationDetailRowSpec(
+                    title = stringResource(Res.string.ui_trip_bus_assigned),
+                    value = stringResource(Res.string.ui_transport_navetta_number, reservation.busNumber),
+                    icon = LiquidIcons.Badge,
+                    tint = colorScheme.primary,
                 ),
             )
         }
-        if (reservation.id.isNotBlank()) {
+
+        if (ticketCodeValue.isNotBlank()) {
             add(
-                Triple(
-                    stringResource(Res.string.ui_transport_ticket_title_badge),
-                    reservation.ticketNumber.ifBlank { reservation.id },
-                    LiquidIcons.QrCode to colorScheme.secondary,
+                ReservationDetailRowSpec(
+                    title = stringResource(Res.string.ui_ticket_digital_code),
+                    value = ticketCodeValue,
+                    icon = LiquidIcons.QrCode,
+                    tint = colorScheme.secondary,
+                    copyable = true,
                 ),
             )
         }
@@ -98,33 +140,50 @@ fun ReservationDetailScreen(
                 backContent = {
                     ReservationHeroBackFace(
                         reservation = reservation,
-                        code = imageState.codes.firstOrNull { it.format == CodeFormat.Qr && it.canRegenerate }
-                            ?: imageState.codes.firstOrNull { it.canRegenerate && it.format != CodeFormat.Unsupported },
+                        code = ticketCode,
                     )
                 },
             )
         }
 
-        UniAnimatedEntrance(order = 1) {
-            TransportTicketActions(imageState, onReloadImage)
-        }
-
         // 2. Dettagli Biglietto e Viaggio
-        UniAnimatedEntrance(order = 2) {
-            LiquidSectionHeader(
-                title = stringResource(Res.string.ui_trip_details),
-            )
-        }
-
-        UniInsetGroup(entranceOrder = 2) {
-            detailRows.forEachIndexed { index, (title, value, iconPair) ->
-                UniInsetRow(
-                    title = title,
-                    subtitle = value,
-                    icon = iconPair.first,
-                    iconTint = iconPair.second,
-                    showDivider = index < detailRows.lastIndex,
+        if (detailRows.isNotEmpty()) {
+            UniAnimatedEntrance(order = 1) {
+                LiquidSectionHeader(
+                    title = stringResource(Res.string.ui_trip_details),
                 )
+            }
+
+            UniInsetGroup(entranceOrder = 2) {
+                detailRows.forEachIndexed { index, row ->
+                    UniInsetRow(
+                        title = row.title,
+                        subtitle = row.value,
+                        icon = row.icon,
+                        iconTint = row.tint,
+                        subtitleMaxLines = 2,
+                        showDivider = index < detailRows.lastIndex,
+                        onClick = if (row.copyable) {
+                            {
+                                clipboard.setText(AnnotatedString(row.value))
+                                onCopied(row.title)
+                            }
+                        } else {
+                            null
+                        },
+                        trailingContent = if (row.copyable) {
+                            {
+                                LiquidBadge(
+                                    text = copyLabel,
+                                    containerColor = row.tint.copy(alpha = 0.14f),
+                                    contentColor = row.tint,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                }
             }
         }
     }

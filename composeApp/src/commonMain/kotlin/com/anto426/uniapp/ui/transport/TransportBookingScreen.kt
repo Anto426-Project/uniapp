@@ -34,7 +34,9 @@ import com.anto426.uniapp.transport.presentation.isTransportDateBooked
 import com.anto426.uniapp.transport.presentation.transportBookingWindow
 import com.anto426.uniapp.ui.components.layout.UniAnimatedEntrance
 import com.anto426.uniapp.ui.components.layout.UniScreenColumn
+import com.anto426.uniapp.ui.transport.components.TransportBookingAvailabilityCard
 import com.anto426.uniapp.ui.transport.components.TransportBookingSummaryCard
+import com.anto426.unisdk.model.TransportDirection
 import kotlin.time.Clock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -47,6 +49,7 @@ fun TransportBookingScreen(
     uiState: TransportBookingUiState,
     onRouteSelected: (String) -> Unit,
     onBook: (List<LocalDate>, TripBookingDirection) -> Unit,
+    onToggleSeatAlert: (LocalDate, TransportDirection, Boolean) -> Unit = { _, _, _ -> },
 ) {
     val haptics = LocalHapticFeedback.current
     var selectedDirection by remember { mutableStateOf(TripBookingDirection.OUTBOUND) }
@@ -54,13 +57,26 @@ fun TransportBookingScreen(
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
     val lastBookableDate = remember(today) { transportBookingWindow(today).last() }
     val bookedDescription = stringResource(Res.string.ui_transport_ride_booked)
+    val fullDescription = stringResource(Res.string.ui_transport_calendar_full)
+    val inactiveDescription = stringResource(Res.string.ui_transport_calendar_inactive)
+
+    val calendarDaysByIso = remember(uiState.calendar, uiState.selectedRouteCode) {
+        val activeCalendar = uiState.calendar?.takeIf {
+            it.route.code.equals(uiState.selectedRouteCode, ignoreCase = true)
+        }
+        activeCalendar?.days?.associateBy { it.date }.orEmpty()
+    }
+
     val dateFilter = remember(
         today,
         lastBookableDate,
         uiState.selectedRouteCode,
         selectedDirection,
         uiState.bookedRequests,
+        calendarDaysByIso,
         bookedDescription,
+        fullDescription,
+        inactiveDescription,
     ) {
         LiquidDatePickerFilter.range(
             minDate = today,
@@ -93,7 +109,16 @@ fun TransportBookingScreen(
                 ) {
                     bookedDescription
                 } else {
-                    null
+                    val calDay = calendarDaysByIso[date.toString()]
+                    when {
+                        calDay == null -> null
+                        !calDay.active -> inactiveDescription
+                        selectedDirection == TripBookingDirection.OUTBOUND && calDay.outward.isFull -> fullDescription
+                        selectedDirection == TripBookingDirection.RETURN && calDay.returnTrip.isFull -> fullDescription
+                        selectedDirection == TripBookingDirection.ROUND_TRIP &&
+                            (calDay.outward.isFull || calDay.returnTrip.isFull) -> fullDescription
+                        else -> null
+                    }
                 }
             },
         )
@@ -160,6 +185,23 @@ fun TransportBookingScreen(
             icon = LiquidIcons.Refresh,
         ),
     )
+
+    // Check if selected dates have at least one bookable seat (or calendar hasn't loaded yet)
+    val allSelectedUnavailable = remember(availableSelectedDates, selectedDirection, calendarDaysByIso) {
+        if (availableSelectedDates.isEmpty() || calendarDaysByIso.isEmpty()) {
+            false
+        } else {
+            availableSelectedDates.all { date ->
+                val day = calendarDaysByIso[date.toString()] ?: return@all false
+                if (!day.active) return@all true
+                when (selectedDirection) {
+                    TripBookingDirection.OUTBOUND -> day.outward.isFull
+                    TripBookingDirection.RETURN -> day.returnTrip.isFull
+                    TripBookingDirection.ROUND_TRIP -> day.outward.isFull && day.returnTrip.isFull
+                }
+            }
+        }
+    }
 
     UniScreenColumn {
         // 1. Selezione Tratta
@@ -229,7 +271,22 @@ fun TransportBookingScreen(
             )
         }
 
-        // 4. Riepilogo Selezione (Pass Digitale di Prenotazione)
+        // 4. Disponibilità posti per il/i giorno/i selezionato/i + avviso "posto liberato"
+        if (uiState.selectedRouteCode.isNotBlank() && availableSelectedDates.isNotEmpty()) {
+            TransportBookingAvailabilityCard(
+                routeCode = uiState.selectedRouteCode,
+                selectedDates = availableSelectedDates.sorted(),
+                selectedDirection = selectedDirection,
+                calendarDaysByIso = calendarDaysByIso,
+                isLoadingCalendar = uiState.isLoadingCalendar,
+                seatAlerts = uiState.seatAlerts,
+                togglingSeatAlertKey = uiState.togglingSeatAlertKey,
+                monthNamesShort = monthNamesShort,
+                onToggleSeatAlert = onToggleSeatAlert,
+            )
+        }
+
+        // 5. Riepilogo Selezione (Pass Digitale di Prenotazione)
         if (uiState.selectedRoute.isNotBlank() && availableSelectedDates.isNotEmpty()) {
             TransportBookingSummaryCard(
                 selectedRoute = uiState.selectedRoute,
@@ -239,7 +296,7 @@ fun TransportBookingScreen(
             )
         }
 
-        // 5. Bottone di Conferma Prenotazione
+        // 6. Bottone di Conferma Prenotazione
         val totalRides = availableSelectedDates.size * (if (selectedDirection == TripBookingDirection.ROUND_TRIP) 2 else 1)
         val buttonText = when {
             selectedDirection == TripBookingDirection.ROUND_TRIP && availableSelectedDates.size > 1 ->
@@ -260,7 +317,7 @@ fun TransportBookingScreen(
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 onBook(availableSelectedDates.toList().sorted(), selectedDirection)
             },
-            enabled = availableSelectedDates.isNotEmpty() && uiState.selectedRoute.isNotBlank(),
+            enabled = availableSelectedDates.isNotEmpty() && uiState.selectedRoute.isNotBlank() && !allSelectedUnavailable,
             isLoading = uiState.isSubmitting,
             modifier = Modifier
                 .fillMaxWidth()

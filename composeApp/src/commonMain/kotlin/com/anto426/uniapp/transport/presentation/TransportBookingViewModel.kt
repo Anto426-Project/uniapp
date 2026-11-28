@@ -27,11 +27,16 @@ import com.anto426.uniapp.presentation.FeatureLoadState
 import com.anto426.uniapp.presentation.onRefresh
 import com.anto426.uniapp.presentation.onRefreshFailure
 import com.anto426.uniapp.presentation.userMessage
+import com.anto426.unisdk.model.TransportCalendar
+import com.anto426.unisdk.model.TransportDirection
+import com.anto426.unisdk.model.TransportSeatAlert
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -43,6 +48,10 @@ data class TransportBookingUiState(
     val selectedRoute: String = "",
     val selectedRouteCode: String = "",
     val bookedRequests: Set<TripBookingRequest> = emptySet(),
+    val calendar: TransportCalendar? = null,
+    val isLoadingCalendar: Boolean = false,
+    val seatAlerts: List<TransportSeatAlert> = emptyList(),
+    val togglingSeatAlertKey: String? = null,
     val loadState: FeatureLoadState = FeatureLoadState.Loading,
     val errorMessage: String? = null,
     val isSubmitting: Boolean = false,
@@ -58,46 +67,95 @@ class TransportBookingViewModel(
     val uiState: StateFlow<TransportBookingUiState> = mutableUiState.asStateFlow()
     private var routesByLabel: Map<String, TransportRouteOption> = emptyMap()
     private val confirmedBookings = mutableSetOf<TripBookingRequest>()
+    private var calendarJob: Job? = null
+    private var loadedCalendarRouteCode: String? = null
+    private var seatAlertsLoaded = false
 
     private val repository = dataSource.asUniRepository(viewModelScope)
     private val sharedData = repository.engine
     private val dataRequests = listOf(UniDatasets.Transport)
     private val dataObservation = sharedData.observeIn(viewModelScope, dataRequests, subscriptions = mutableUiState.subscriptionCount) { snapshot ->
-        mutableUiState.value = mutableUiState.value.copy(loadState = mutableUiState.value.loadState.onRefresh(), errorMessage = null)
+        mutableUiState.update { it.copy(loadState = it.loadState.onRefresh(), errorMessage = null) }
         try {
             val transport = snapshot.transportContract(requireTransport = true)
             val routes = transport.routes
             routesByLabel = routes.associateBy(TransportRouteOption::label)
             val selectedRoute = mutableUiState.value.selectedRoute.takeIf { it in routesByLabel }
                 ?: routes.firstOrNull()?.label.orEmpty()
-            mutableUiState.value = mutableUiState.value.copy(
-                routes = routes.map(TransportRouteOption::label),
-                selectedRoute = selectedRoute,
-                selectedRouteCode = routesByLabel[selectedRoute]?.code.orEmpty(),
-                bookedRequests = transport.bookedRequests + confirmedBookings,
-                loadState = if (routes.isEmpty()) FeatureLoadState.Empty else FeatureLoadState.Content,
-            )
+            val routeCode = routesByLabel[selectedRoute]?.code.orEmpty()
+            mutableUiState.update {
+                it.copy(
+                    routes = routes.map(TransportRouteOption::label),
+                    selectedRoute = selectedRoute,
+                    selectedRouteCode = routeCode,
+                    bookedRequests = transport.bookedRequests + confirmedBookings,
+                    loadState = if (routes.isEmpty()) FeatureLoadState.Empty else FeatureLoadState.Content,
+                )
+            }
+            if (routeCode.isNotBlank() && loadedCalendarRouteCode != routeCode) {
+                loadCalendarForRoute(routeCode)
+            }
+            if (!seatAlertsLoaded && routes.isNotEmpty()) {
+                loadSeatAlertsSilently()
+            }
             snapshot.throwIfFailed()
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
-            mutableUiState.value = mutableUiState.value.copy(
-                loadState = mutableUiState.value.loadState.onRefreshFailure(),
-                errorMessage = error.userMessage { readAppString(Res.string.msg_impossibile_caricare_le_linee) },
-            )
+            mutableUiState.update {
+                it.copy(
+                    loadState = it.loadState.onRefreshFailure(),
+                    errorMessage = error.userMessage { readAppString(Res.string.msg_impossibile_caricare_le_linee) },
+                )
+            }
         }
     }
 
     fun refresh(force: Boolean = false) {
         repository.transport.refresh(force)
+        val routeCode = mutableUiState.value.selectedRouteCode
+        if (routeCode.isNotBlank()) {
+            loadCalendarForRoute(routeCode, force = true)
+        }
     }
 
     fun selectRoute(route: String) {
         if (route !in mutableUiState.value.routes) return
-        mutableUiState.value = mutableUiState.value.copy(
-            selectedRoute = route,
-            selectedRouteCode = routesByLabel[route]?.code.orEmpty(),
-        )
+        val routeCode = routesByLabel[route]?.code.orEmpty()
+        mutableUiState.update {
+            it.copy(
+                selectedRoute = route,
+                selectedRouteCode = routeCode,
+                calendar = it.calendar?.takeIf { cal -> cal.route.code.equals(routeCode, ignoreCase = true) },
+            )
+        }
+        if (routeCode.isNotBlank()) {
+            loadCalendarForRoute(routeCode)
+        }
+    }
+
+    fun toggleSeatAlert(date: LocalDate, direction: TransportDirection, active: Boolean) {
+        val routeCode = mutableUiState.value.selectedRouteCode.trim()
+        if (routeCode.isBlank()) return
+        val alertKey = seatAlertKey(routeCode, date.toString(), direction)
+        if (mutableUiState.value.togglingSeatAlertKey == alertKey) return
+        mutableUiState.update { it.copy(togglingSeatAlertKey = alertKey) }
+        viewModelScope.launch {
+            try {
+                val alerts = repository.transport.setSeatAlert(routeCode, date, direction, active)
+                mutableUiState.update { it.copy(seatAlerts = alerts, togglingSeatAlertKey = null) }
+                toastSink.success(
+                    readAppString(
+                        if (active) Res.string.ui_transport_seat_alert_enabled else Res.string.ui_transport_seat_alert_disabled,
+                    ),
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                mutableUiState.update { it.copy(togglingSeatAlertKey = null) }
+                toastSink.error(error.userMessage { readAppString(Res.string.ui_transport_action_failed) })
+            }
+        }
     }
 
     fun book(date: LocalDate, direction: TripBookingDirection = TripBookingDirection.OUTBOUND) {
@@ -121,7 +179,7 @@ class TransportBookingViewModel(
             }
             return
         }
-        mutableUiState.value = mutableUiState.value.copy(isSubmitting = true)
+        mutableUiState.update { it.copy(isSubmitting = true) }
         viewModelScope.launch {
             try {
                 var completed = 0
@@ -142,11 +200,13 @@ class TransportBookingViewModel(
                         if (firstFailure == null) firstFailure = error
                     }
                 }
-                mutableUiState.value = mutableUiState.value.copy(
-                    isSubmitting = false,
-                    bookedSuccessfully = completed > 0 && failed == 0,
-                    bookedRequests = mutableUiState.value.bookedRequests + confirmedBookings,
-                )
+                mutableUiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        bookedSuccessfully = completed > 0 && failed == 0,
+                        bookedRequests = it.bookedRequests + confirmedBookings,
+                    )
+                }
                 when {
                     failed > 0 && completed > 0 -> toastSink.warning(
                         readAppString(Res.string.ui_transport_booking_partial, completed, requests.size, existing, failed),
@@ -160,17 +220,64 @@ class TransportBookingViewModel(
                     )
                     else -> toastSink.warning(readAppString(Res.string.msg_corse_gia_prenotate_per_le_date_selezionate))
                 }
-                if (completed > 0 || existing > 0) repository.transport.refresh(force = true)
+                if (completed > 0 || existing > 0) {
+                    repository.transport.refresh(force = true)
+                    loadCalendarForRoute(route.code, force = true)
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
                 val message = error.userMessage { readAppString(Res.string.msg_prenotazione_non_riuscita) }
-                mutableUiState.value = mutableUiState.value.copy(isSubmitting = false)
+                mutableUiState.update { it.copy(isSubmitting = false) }
                 toastSink.error(message)
             }
         }
     }
+
+    private fun loadCalendarForRoute(routeCode: String, force: Boolean = false) {
+        val cleaned = routeCode.trim()
+        if (cleaned.isBlank()) return
+        if (!force && loadedCalendarRouteCode == cleaned && mutableUiState.value.calendar?.route?.code.equals(cleaned, ignoreCase = true)) {
+            return
+        }
+        calendarJob?.cancel()
+        loadedCalendarRouteCode = cleaned
+        mutableUiState.update { it.copy(isLoadingCalendar = true) }
+        calendarJob = viewModelScope.launch {
+            try {
+                val calendar = repository.transport.loadCalendar(cleaned)
+                mutableUiState.update { current ->
+                    if (current.selectedRouteCode.equals(cleaned, ignoreCase = true)) {
+                        current.copy(calendar = calendar, isLoadingCalendar = false)
+                    } else {
+                        current.copy(isLoadingCalendar = false)
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                mutableUiState.update { it.copy(isLoadingCalendar = false) }
+            }
+        }
+    }
+
+    private fun loadSeatAlertsSilently() {
+        seatAlertsLoaded = true
+        viewModelScope.launch {
+            try {
+                val state = repository.transport.loadNotifications()
+                mutableUiState.update { it.copy(seatAlerts = state.seatAlerts) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                // Silent best-effort sync for seat alerts
+            }
+        }
+    }
 }
+
+internal fun seatAlertKey(routeCode: String, dateIso: String, direction: TransportDirection): String =
+    "${routeCode.trim().uppercase()}|$dateIso|${direction.name}"
 
 internal const val TRANSPORT_BOOKING_DAYS_AHEAD = CONTRACT_TRANSPORT_BOOKING_DAYS_AHEAD
 
