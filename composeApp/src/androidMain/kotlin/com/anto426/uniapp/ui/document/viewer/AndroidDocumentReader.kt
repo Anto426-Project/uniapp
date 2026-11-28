@@ -3,12 +3,6 @@ package com.anto426.uniapp.ui.document.viewer
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -34,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +56,9 @@ import com.anto426.docengine.TextSelection
 import com.anto426.liquidmonet.glass.liquidGlassBackdropSource
 import com.anto426.liquidmonet.glass.rememberLiquidGlassBackdrop
 import com.anto426.liquidmonet.glass.runtime.LocalLiquidGlassPerformance
+import com.anto426.liquidmonet.motion.LiquidMotion
+import com.anto426.liquidmonet.motion.animateLiquidColorAsState
+import com.anto426.liquidmonet.motion.animateLiquidFloatAsState
 import com.anto426.uniapp.feedback.runtime.LocalAppToastSink
 import com.anto426.uniapp.feedback.runtime.success
 import com.anto426.uniapp.ui.document.CachedDocumentEntry
@@ -161,12 +159,29 @@ internal fun AndroidDocumentReader(
         }
     }
 
-    // Zoom & pan Animatables (read strictly inside graphicsLayer to avoid frame recompositions)
-    val scaleAnim = remember { Animatable(DOCUMENT_MIN_ZOOM) }
-    val panXAnim = remember { Animatable(0f) }
-    val panYAnim = remember { Animatable(0f) }
+    // Zoom & pan state (read inside graphicsLayer to keep pinch/pan smooth)
+    var targetScale by remember { mutableFloatStateOf(DOCUMENT_MIN_ZOOM) }
+    var targetPanX by remember { mutableFloatStateOf(0f) }
+    var targetPanY by remember { mutableFloatStateOf(0f) }
+    var isPinching by remember { mutableStateOf(false) }
+    val zoomSpring = remember(glassPerformance) { LiquidMotion.snappySpring<Float>(glassPerformance) }
+    val animatedScale = animateLiquidFloatAsState(
+        targetValue = targetScale,
+        animationSpec = zoomSpring,
+        label = "ReaderZoomScale",
+    )
+    val animatedPanX = animateLiquidFloatAsState(
+        targetValue = targetPanX,
+        animationSpec = zoomSpring,
+        label = "ReaderPanX",
+    )
+    val animatedPanY = animateLiquidFloatAsState(
+        targetValue = targetPanY,
+        animationSpec = zoomSpring,
+        label = "ReaderPanY",
+    )
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
-    var committedZoomScale by remember { mutableStateOf(DOCUMENT_MIN_ZOOM) }
+    var committedZoomScale by remember { mutableFloatStateOf(DOCUMENT_MIN_ZOOM) }
     val zoomBucket = resolveZoomBucket(committedZoomScale)
 
     // Persist reading preferences into RAM cache on dispose
@@ -240,42 +255,31 @@ internal fun AndroidDocumentReader(
     val activeHit = searchHits.getOrNull(activeHitIndex)
 
     val palette = rememberDocumentCanvasPalette(readingTheme)
-    val animatedCanvasBg = animateColorAsState(
+    val animatedCanvasBg = animateLiquidColorAsState(
         targetValue = palette.canvasBackground,
-        animationSpec = tween(durationMillis = 220),
+        animationSpec = LiquidMotion.snappySpring(glassPerformance),
         label = "ReaderCanvasBackground",
     )
     val sheetOpen = activeSheet != DocumentViewerSheet.NONE
-    val chromeVisibility = animateFloatAsState(
+    val chromeVisibility = animateLiquidFloatAsState(
         targetValue = if ((chromeVisible || isSearchActive) && !sheetOpen) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = LiquidMotion.snappySpring(glassPerformance),
         label = "ReaderChromeVisibility",
     )
 
-    val springSpec = remember {
-        spring<Float>(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        )
-    }
-
-    fun animateZoomTo(targetScale: Float, focusX: Float = 0f, focusY: Float = 0f) {
-        val clamped = targetScale.coerceIn(DOCUMENT_MIN_ZOOM, DOCUMENT_MAX_ZOOM)
+    fun animateZoomTo(targetScaleValue: Float, focusX: Float = 0f, focusY: Float = 0f) {
+        val clamped = targetScaleValue.coerceIn(DOCUMENT_MIN_ZOOM, DOCUMENT_MAX_ZOOM)
+        isPinching = false
         committedZoomScale = clamped
-        scope.launch {
-            launch { scaleAnim.animateTo(clamped, springSpec) }
-            if (clamped <= 1.02f) {
-                launch { panXAnim.animateTo(0f, springSpec) }
-                launch { panYAnim.animateTo(0f, springSpec) }
-            } else if (viewportSize.width > 0 && viewportSize.height > 0) {
-                val maxX = ((viewportSize.width * (clamped - 1f)) / 2f).coerceAtLeast(0f)
-                val maxY = ((viewportSize.height * (clamped - 1f)) / 2f).coerceAtLeast(0f)
-                launch { panXAnim.animateTo(focusX.coerceIn(-maxX, maxX), springSpec) }
-                launch { panYAnim.animateTo(focusY.coerceIn(-maxY, maxY), springSpec) }
-            }
+        targetScale = clamped
+        if (clamped <= 1.02f) {
+            targetPanX = 0f
+            targetPanY = 0f
+        } else if (viewportSize.width > 0 && viewportSize.height > 0) {
+            val maxX = ((viewportSize.width * (clamped - 1f)) / 2f).coerceAtLeast(0f)
+            val maxY = ((viewportSize.height * (clamped - 1f)) / 2f).coerceAtLeast(0f)
+            targetPanX = focusX.coerceIn(-maxX, maxX)
+            targetPanY = focusY.coerceIn(-maxY, maxY)
         }
     }
 
@@ -343,7 +347,7 @@ internal fun AndroidDocumentReader(
                             val pointerCount = event.changes.count { it.pressed }
                             val zoomChange = event.calculateZoom()
                             val panChange = event.calculatePan()
-                            val currentScale = scaleAnim.value
+                            val currentScale = targetScale
 
                             if (pointerCount >= 2 || (currentScale > 1.02f && panChange != Offset.Zero)) {
                                 val nextScale = (currentScale * zoomChange).coerceIn(
@@ -367,21 +371,20 @@ internal fun AndroidDocumentReader(
                                 val nextPanX = if (nextScale <= 1.02f) {
                                     0f
                                 } else {
-                                    (panXAnim.value + panChange.x + centroidBiasX).coerceIn(-maxX, maxX)
+                                    (targetPanX + panChange.x + centroidBiasX).coerceIn(-maxX, maxX)
                                 }
                                 val nextPanY = if (nextScale <= 1.02f) {
                                     0f
                                 } else {
-                                    (panYAnim.value + panChange.y + centroidBiasY).coerceIn(-maxY, maxY)
+                                    (targetPanY + panChange.y + centroidBiasY).coerceIn(-maxY, maxY)
                                 }
 
                                 if (pointerCount >= 2 || nextScale > 1.02f) {
                                     didTransform = true
-                                    scope.launch {
-                                        scaleAnim.snapTo(nextScale)
-                                        panXAnim.snapTo(nextPanX)
-                                        panYAnim.snapTo(nextPanY)
-                                    }
+                                    isPinching = true
+                                    targetScale = nextScale
+                                    targetPanX = nextPanX
+                                    targetPanY = nextPanY
                                     event.changes.forEach { change ->
                                         if (change.positionChanged()) change.consume()
                                     }
@@ -390,7 +393,8 @@ internal fun AndroidDocumentReader(
                         } while (event.changes.any { it.pressed })
 
                         if (didTransform) {
-                            val settled = scaleAnim.value
+                            isPinching = false
+                            val settled = targetScale
                             if (settled < 1.05f) {
                                 animateZoomTo(DOCUMENT_MIN_ZOOM)
                             } else {
@@ -400,16 +404,16 @@ internal fun AndroidDocumentReader(
                     }
                 }
                 .graphicsLayer {
-                    val s = scaleAnim.value
+                    val s = if (isPinching) targetScale else animatedScale.value
                     scaleX = s
                     scaleY = s
-                    translationX = panXAnim.value
-                    translationY = panYAnim.value
+                    translationX = if (isPinching) targetPanX else animatedPanX.value
+                    translationY = if (isPinching) targetPanY else animatedPanY.value
                 },
         ) {
             val isZoomLocked = committedZoomScale > 1.05f
             val doubleTapHandler: (Offset, IntSize) -> Unit = { tapOffset, pageSize ->
-                val target = computeNextDoubleTapZoom(scaleAnim.value)
+                val target = computeNextDoubleTapZoom(targetScale)
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 if (target <= 1.02f) {
                     animateZoomTo(DOCUMENT_MIN_ZOOM)

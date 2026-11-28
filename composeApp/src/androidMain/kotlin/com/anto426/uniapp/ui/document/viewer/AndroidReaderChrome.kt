@@ -1,11 +1,5 @@
 package com.anto426.uniapp.ui.document.viewer
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -101,72 +95,63 @@ internal fun ReaderTopChrome(
                 translationY = (1f - v) * (-24.dp.toPx())
             },
     ) {
-        AnimatedContent(
-            targetState = isSearchActive,
-            transitionSpec = {
-                fadeIn(tween(180)) togetherWith fadeOut(tween(120)) using
-                    SizeTransform(clip = false)
-            },
-            label = "QuickLookTopBarMode",
-        ) { searching ->
-            if (!searching) {
-                DocumentViewerFloatingHeader(
-                    title = title,
-                    onBack = onBack,
-                    backdropState = backdropState,
-                    trailingActions = {
-                        LiquidIconButton(
-                            icon = LiquidIcons.Search,
-                            onClick = { onToggleSearch(true) },
-                            size = 42.dp,
-                            iconSize = 19.dp,
-                            variant = LiquidIconButtonVariant.Ghost,
-                            contentDescription = stringResource(Res.string.ui_document_viewer_search_word),
-                        )
-                        LiquidIconButton(
-                            icon = LiquidIcons.Palette,
-                            onClick = onOpenSettings,
-                            size = 42.dp,
-                            iconSize = 19.dp,
-                            variant = LiquidIconButtonVariant.Ghost,
-                            contentDescription = stringResource(Res.string.ui_document_viewer_appearance_title),
-                        )
-                        if (isSharingPdf) {
-                            Box(
-                                modifier = Modifier.size(42.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                LiquidLoading(
-                                    size = LiquidLoadingSize.Small,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        } else {
-                            LiquidIconButton(
-                                icon = LiquidIcons.Share,
-                                onClick = onSharePdf,
-                                size = 42.dp,
-                                iconSize = 19.dp,
-                                variant = LiquidIconButtonVariant.Ghost,
-                                contentDescription = stringResource(Res.string.ui_document_viewer_share_pdf),
+        if (!isSearchActive) {
+            DocumentViewerFloatingHeader(
+                title = title,
+                onBack = onBack,
+                backdropState = backdropState,
+                trailingActions = {
+                    LiquidIconButton(
+                        icon = LiquidIcons.Search,
+                        onClick = { onToggleSearch(true) },
+                        size = 42.dp,
+                        iconSize = 19.dp,
+                        variant = LiquidIconButtonVariant.Ghost,
+                        contentDescription = stringResource(Res.string.ui_document_viewer_search_word),
+                    )
+                    LiquidIconButton(
+                        icon = LiquidIcons.Palette,
+                        onClick = onOpenSettings,
+                        size = 42.dp,
+                        iconSize = 19.dp,
+                        variant = LiquidIconButtonVariant.Ghost,
+                        contentDescription = stringResource(Res.string.ui_document_viewer_appearance_title),
+                    )
+                    if (isSharingPdf) {
+                        Box(
+                            modifier = Modifier.size(42.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            LiquidLoading(
+                                size = LiquidLoadingSize.Small,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
-                    },
-                )
-            } else {
-                InlineSearchFloatingBar(
-                    backdropState = backdropState,
-                    query = searchQuery,
-                    isSearching = isSearching,
-                    hitCount = hitCount,
-                    activeHitIndex = activeHitIndex,
-                    onQueryChange = onSearchQueryChange,
-                    onPrevHit = onPrevHit,
-                    onNextHit = onNextHit,
-                    onOpenResults = onOpenSearchResults,
-                    onClose = { onToggleSearch(false) },
-                )
-            }
+                    } else {
+                        LiquidIconButton(
+                            icon = LiquidIcons.Share,
+                            onClick = onSharePdf,
+                            size = 42.dp,
+                            iconSize = 19.dp,
+                            variant = LiquidIconButtonVariant.Ghost,
+                            contentDescription = stringResource(Res.string.ui_document_viewer_share_pdf),
+                        )
+                    }
+                },
+            )
+        } else {
+            InlineSearchFloatingBar(
+                backdropState = backdropState,
+                query = searchQuery,
+                isSearching = isSearching,
+                hitCount = hitCount,
+                activeHitIndex = activeHitIndex,
+                onQueryChange = onSearchQueryChange,
+                onPrevHit = onPrevHit,
+                onNextHit = onNextHit,
+                onOpenResults = onOpenSearchResults,
+                onClose = { onToggleSearch(false) },
+            )
         }
     }
 }
