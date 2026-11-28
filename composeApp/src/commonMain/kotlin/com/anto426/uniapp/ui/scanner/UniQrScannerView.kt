@@ -68,16 +68,6 @@ import com.anto426.liquidmonet.motion.animateLiquidColorAsState
 import com.anto426.liquidmonet.motion.rememberLiquidAmbientPhase
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
-import com.zscanner.BarcodeResult
-import com.zscanner.ZScannerCameraMode
-import com.zscanner.ZScannerCameraScope
-import com.zscanner.ZScannerFrameRatio
-import com.zscanner.ZScannerScreen
-import com.zscanner.frame.ScanFrameSpec
-import com.zscanner.permission.ZCameraPermissionState
-import com.zscanner.permission.ZScannerPermissionScope
-import com.zscanner.permission.rememberZScannerPermissionController
-import com.zscanner.rememberZScannerController
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -88,11 +78,33 @@ import uniapp.composeapp.generated.resources.*
 private val ScannerScrimColor = Color(0xAD070A10)
 private val ScannerGlassSurface = Color(0x9E0E121A)
 private val ScannerGlassBorder = Color.White.copy(alpha = 0.18f)
-private val ScannerFrameSpec = ScanFrameSpec(
-    widthFraction = 0.74f,
-    heightFraction = 0.48f,
-    cornerRadius = 28.dp,
-    verticalCenterFraction = 0.44f,
+internal val ScannerCornerRadius = 28.dp
+internal const val ScannerWidthFraction = 0.74f
+internal const val ScannerHeightFraction = 0.48f
+internal const val ScannerVerticalCenterFraction = 0.44f
+
+internal enum class QrCameraPermissionStatus {
+    Granted,
+    Denied,
+    DeniedAlways,
+}
+
+@Composable
+internal expect fun UniQrScannerPlatformHost(
+    onScanned: (String) -> Unit,
+    onClose: () -> Unit,
+    permissionOverlay: @Composable (
+        status: QrCameraPermissionStatus,
+        requestPermission: () -> Unit,
+        openAppSettings: () -> Unit,
+    ) -> Unit,
+    cameraOverlay: @Composable (
+        frameBounds: Rect,
+        torchAvailable: Boolean,
+        torchEnabled: Boolean,
+        isProcessing: Boolean,
+        toggleTorch: () -> Unit,
+    ) -> Unit,
 )
 
 @Composable
@@ -104,62 +116,43 @@ fun UniQrScannerScreen(
     onManualInput: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val permissionController = rememberZScannerPermissionController()
-    val scannerController = rememberZScannerController(
-        cameraMode = ZScannerCameraMode.FullScreen,
-        frameRatio = ZScannerFrameRatio.Ratio_1_1,
-        frameColor = colorScheme.primary,
-        showTorchButton = false,
-        showGalleryButton = false,
-    )
-
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
-        ZScannerScreen(
-            onResult = { result ->
-                when (result) {
-                    is BarcodeResult.Success -> {
-                        val raw = result.barcode.data
-                        if (raw.isNotBlank()) {
-                            onScanned(raw)
-                        }
-                    }
-
-                    is BarcodeResult.Cancelled -> onClose()
-
-                    is BarcodeResult.Failed -> {
-                        // Ignore transient frame decode failure while scanning
-                    }
-                }
-            },
+        UniQrScannerPlatformHost(
+            onScanned = onScanned,
             onClose = onClose,
-            permissionController = permissionController,
-            scannerController = scannerController,
-            frameSpec = ScannerFrameSpec,
-            chrome = { content -> content() },
-            permission = {
+            permissionOverlay = { status, requestPermission, openAppSettings ->
                 UniQrPermissionOverlay(
+                    status = status,
+                    requestPermission = requestPermission,
+                    openAppSettings = openAppSettings,
                     onClose = onClose,
                     onManualInput = onManualInput,
                 )
             },
-            camera = {
+            cameraOverlay = { frameBounds, torchAvailable, torchEnabled, isProcessing, toggleTorch ->
                 UniQrCameraOverlay(
+                    frameBounds = frameBounds,
+                    torchAvailable = torchAvailable,
+                    torchEnabled = torchEnabled,
+                    isProcessing = isProcessing,
+                    toggleTorch = toggleTorch,
                     title = title,
                     subtitle = subtitle,
                     onClose = onClose,
                     onManualInput = onManualInput,
                 )
             },
-            loader = {
-                UniQrProcessingOverlay()
-            },
         )
     }
 }
 
 @Composable
-private fun ZScannerCameraScope.UniQrCameraOverlay(
+private fun UniQrCameraOverlay(
+    frameBounds: Rect,
+    torchAvailable: Boolean,
+    torchEnabled: Boolean,
+    isProcessing: Boolean,
+    toggleTorch: () -> Unit,
     title: String,
     subtitle: String?,
     onClose: () -> Unit,
@@ -171,11 +164,15 @@ private fun ZScannerCameraScope.UniQrCameraOverlay(
     Box(modifier = Modifier.fillMaxSize()) {
         UniQrViewfinderCanvas(
             frameBounds = frameBounds,
-            cornerRadiusDp = frameSpec.cornerRadius,
+            cornerRadiusDp = ScannerCornerRadius,
             accentColor = colorScheme.primary,
-            isProcessing = controller.isProcessing,
+            isProcessing = isProcessing,
             modifier = Modifier.fillMaxSize(),
         )
+
+        if (isProcessing) {
+            UniQrProcessingOverlay(frameBounds = frameBounds)
+        }
 
         // Floating Liquid Glass Top Controls
         Row(
@@ -231,7 +228,7 @@ private fun ZScannerCameraScope.UniQrCameraOverlay(
                         if (torchEnabled) Res.string.ui_qr_scanner_torch_on else Res.string.ui_qr_scanner_torch_off,
                     ),
                     active = torchEnabled,
-                    onClick = ::toggleTorch,
+                    onClick = toggleTorch,
                 )
             } else {
                 Spacer(modifier = Modifier.size(44.dp))
@@ -517,11 +514,13 @@ private fun DrawScope.drawCornerBrackets(
 }
 
 @Composable
-private fun ZScannerCameraScope.UniQrProcessingOverlay() {
+private fun UniQrProcessingOverlay(
+    frameBounds: Rect,
+) {
     val density = LocalDensity.current
     val colorScheme = MaterialTheme.colorScheme
-    val cornerRadiusPx = remember(frameBounds, frameSpec.cornerRadius, density) {
-        val requested = with(density) { frameSpec.cornerRadius.toPx() }
+    val cornerRadiusPx = remember(frameBounds, density) {
+        val requested = with(density) { ScannerCornerRadius.toPx() }
         minOf(requested, minOf(frameBounds.width, frameBounds.height) / 2f).coerceAtLeast(0f)
     }
     val shape = RoundedRectangle(with(density) { cornerRadiusPx.toDp() })
@@ -568,12 +567,15 @@ private fun ZScannerCameraScope.UniQrProcessingOverlay() {
 }
 
 @Composable
-private fun ZScannerPermissionScope.UniQrPermissionOverlay(
+private fun UniQrPermissionOverlay(
+    status: QrCameraPermissionStatus,
+    requestPermission: () -> Unit,
+    openAppSettings: () -> Unit,
     onClose: () -> Unit,
     onManualInput: (() -> Unit)?,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val isDeniedAlways = state == ZCameraPermissionState.DeniedAlways
+    val isDeniedAlways = status == QrCameraPermissionStatus.DeniedAlways
     val accent = if (isDeniedAlways) colorScheme.error else colorScheme.primary
     val titleText = stringResource(
         if (isDeniedAlways) {
