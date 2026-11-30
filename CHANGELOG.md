@@ -1,3 +1,9 @@
+## [2.2.2] - 2026-11-30 (build set by CI)
+
+- **Stabilità della sessione e rinnovo token blindati (`UniSDK 2.0.43`).** Risolta la race condition sulle richieste in parallelo durante la rotazione del token (`isReplacedSessionToken` + attesa automatica del rinnovo in corso), evitata la disconnessione su errori transitori di `rinnovaSessione` o accesso tramite matricola numerica, isolati gli identificativi dispositivo tra build Release e Debug e allineata la versione client inviata a `aggiornaDeviceInfo`.
+- **Navigazione e transizioni uniformate per Note di rilascio.** Integrata la schermata Note di rilascio nel flusso standard di `NavDisplay` con transizioni di pagina complete (anche durante l’aggiornamento obbligatorio e con Predictive Back) e corretto il cambio scheda dalla barra inferiore quando le note sono aperte.
+- **Liquid Monet SDK aggiornato alla versione `2.0.63`.** Unificati i profili fisici delle animazioni e rifinite le transizioni del lettore documenti Android e della prenotazione trasporti.
+
 ## [2.2.1] - 2026-11-30 (build set by CI)
 
 - **Allineamento protocollo UniMol 4.1.1 (`UniSDK 2.0.42`) e questionari rifiniti.** Aggiornato il protocollo client alla versione UniMol `4.1.1` con supporto al nuovo endpoint corsi Moodle e allineato il flusso di compilazione dei questionari: l’ultima domanda è facoltativa, le pagine vuote non vengono più inviate alla conferma, il campo testo libero (`open_text`) si abilita solo quando l’opzione corrispondente è selezionata (svuotandosi alla deselezione) e il salvataggio non dipende più dai dettagli studente.
