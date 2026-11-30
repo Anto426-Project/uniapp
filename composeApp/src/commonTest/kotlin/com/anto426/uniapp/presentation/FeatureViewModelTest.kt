@@ -369,6 +369,109 @@ class FeatureViewModelTest : com.anto426.uniapp.testing.ResourceTest() {
     }
 
     @Test
+    fun questionnaireDetailOmitsEmptyPagesMakesLastQuestionOptionalAndClearsDeselectedFreeText() = runViewModelTest {
+        var savedRequest: SurveySaveRequest? = null
+        val source = object : FakeUniAppDataSource() {
+            override suspend fun loadStudentDetails(forceRefresh: Boolean): StudentDetails =
+                error("Student details must not be required to submit v1 surveys")
+
+            override suspend fun loadSurveyFirstPage(courseId: String, tagList: String) = SurveyForm(
+                userCompId = "comp-1",
+                questCompId = "comp-1",
+                pages = listOf(
+                    SurveyPage(
+                        pageId = "1",
+                        questions = listOf(
+                            SurveyQuestion(
+                                questionId = "q1",
+                                questionText = "Frequentante?",
+                                answers = listOf(SurveyAnswerOption("a1", "Si")),
+                                pageId = "1",
+                            ),
+                        ),
+                    ),
+                ),
+            )
+
+            override suspend fun loadSurveyQuestions(
+                courseId: String,
+                request: SurveySaveRequest,
+            ): SurveyForm = SurveyForm(
+                userCompId = "comp-1",
+                questCompId = "comp-1",
+                pages = listOf(
+                    SurveyPage(
+                        pageId = "2",
+                        questions = listOf(
+                            SurveyQuestion(
+                                questionId = "q2",
+                                questionText = "Motivazione",
+                                answers = listOf(
+                                    SurveyAnswerOption("a2", "Standard", freeText = false),
+                                    SurveyAnswerOption("a3", "Altro", freeText = true),
+                                ),
+                                pageId = "2",
+                                multipleChoice = true,
+                                freeTextEnabled = true,
+                                required = true,
+                            ),
+                        ),
+                    ),
+                    SurveyPage(
+                        pageId = "3",
+                        questions = listOf(
+                            SurveyQuestion(
+                                questionId = "q3",
+                                questionText = "Nota finale",
+                                answers = listOf(SurveyAnswerOption("a4", "Altro", freeText = true)),
+                                pageId = "3",
+                                freeTextEnabled = true,
+                                required = true,
+                            ),
+                        ),
+                    ),
+                ),
+            )
+
+            override suspend fun saveSurvey(courseId: String, request: SurveySaveRequest): String {
+                savedRequest = request
+                return "Salvato"
+            }
+        }
+
+        val viewModel = QuestionnaireDetailViewModel("course-1", "tag", "Corso", source)
+        advanceUntilIdle()
+        viewModel.selectAnswer("q1", "a1", multipleChoice = false)
+        viewModel.submit()
+        advanceUntilIdle()
+
+        // Last question is marked optional like UniMol 4.1.1 even when text lacks keywords.
+        val pages = viewModel.uiState.value.survey?.pages.orEmpty()
+        assertEquals(true, pages[0].questions.single().required)
+        assertEquals(false, pages[1].questions.single().required)
+
+        // Free text cannot be written unless the open_text option is selected, and clears on deselect.
+        viewModel.updateFreeText("q2", "ignored")
+        assertEquals(null, viewModel.uiState.value.freeTextAnswers["q2"])
+
+        viewModel.selectAnswer("q2", "a3", multipleChoice = true)
+        viewModel.updateFreeText("q2", "Dettaglio")
+        assertEquals("Dettaglio", viewModel.uiState.value.freeTextAnswers["q2"])
+
+        viewModel.selectAnswer("q2", "a3", multipleChoice = true)
+        assertEquals(null, viewModel.uiState.value.freeTextAnswers["q2"])
+
+        // Answer only q2, leave optional q3 unanswered -> page "3" must not be sent.
+        viewModel.selectAnswer("q2", "a2", multipleChoice = true)
+        viewModel.submit()
+        advanceUntilIdle()
+
+        assertEquals(true, viewModel.uiState.value.submitted)
+        assertEquals(listOf("2"), savedRequest?.surveyPageDtos?.map { it.pageId })
+        assertEquals(listOf("a2"), savedRequest?.surveyPageDtos?.single()?.ansBodyDto?.map { it.answerId })
+    }
+
+    @Test
     fun transportTicketsAreGroupedByRemoteDate() = runViewModelTest {
         val source = object : FakeUniAppDataSource() {
             override suspend fun loadTransportData(forceRefresh: Boolean) = TransportData(
@@ -405,7 +508,7 @@ class FeatureViewModelTest : com.anto426.uniapp.testing.ResourceTest() {
         }
         val simRepo = GradeSimulationRepository(FakeUniLocalDataStore(), backgroundScope)
         val viewModel = GradesViewModel(
-            dataSource = source.asUniRepository(backgroundScope, simulations = simRepo),
+            dataSource = source.asUniRepository(backgroundScope),
             simulationRepository = simRepo,
             simulationOwner = LocalDataScope.Profile("account", "career"),
             toastSink = AppToastSink.None,
@@ -444,7 +547,7 @@ class FeatureViewModelTest : com.anto426.uniapp.testing.ResourceTest() {
         }
         val simRepo = GradeSimulationRepository(FakeUniLocalDataStore(), backgroundScope)
         val viewModel = GradesViewModel(
-            dataSource = source.asUniRepository(backgroundScope, simulations = simRepo),
+            dataSource = source.asUniRepository(backgroundScope),
             simulationRepository = simRepo,
             simulationOwner = LocalDataScope.Profile("account", "career"),
             toastSink = AppToastSink.None,
@@ -768,7 +871,7 @@ class FeatureViewModelTest : com.anto426.uniapp.testing.ResourceTest() {
         }
 
         val simRepo = GradeSimulationRepository(FakeUniLocalDataStore(), backgroundScope)
-        val repo = source.asUniRepository(backgroundScope, simulations = simRepo)
+        val repo = source.asUniRepository(backgroundScope)
         val home = HomeDashboardViewModel(repo, emptyList(), preparationDispatcher = Dispatchers.Main)
         val didactics = DidacticsDashboardViewModel(repo)
         val transcripts = TranscriptsViewModel(repo)

@@ -79,10 +79,14 @@ fun SurveyQuestionCard(
                 }
             }
             if (question.freeTextEnabled) {
+                val hasOpenTextOptions = question.answers.any { it.freeText }
+                val isFreeTextEnabled =
+                    !hasOpenTextOptions || question.answers.any { it.freeText && it.answerId in selectedAnswers }
                 LiquidTextField(
                     value = freeText,
                     onValueChange = { onFreeTextChanged(question.questionId, it) },
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = isFreeTextEnabled,
                     type = LiquidTextFieldType.TextArea,
                     label = stringResource(Res.string.ui_questionnaires_observations),
                 )

@@ -110,7 +110,7 @@ class QuestionnaireDetailViewModel(
         mutableUiState.update { state ->
             val selections = state.selectedAnswers.toMutableMap()
             val current = selections[questionId].orEmpty()
-            selections[questionId] =
+            val updatedSelection =
                 if (multipleChoice) {
                     current.toMutableSet().apply {
                         if (!add(answerId)) remove(answerId)
@@ -118,12 +118,41 @@ class QuestionnaireDetailViewModel(
                 } else {
                     setOf(answerId)
                 }
-            state.copy(selectedAnswers = selections)
+            if (updatedSelection.isEmpty()) {
+                selections.remove(questionId)
+            } else {
+                selections[questionId] = updatedSelection
+            }
+            val question = state.survey?.pages
+                ?.asSequence()
+                ?.flatMap { it.questions.asSequence() }
+                ?.firstOrNull { it.questionId == questionId }
+            val hasOpenTextOptions = question?.answers?.any { it.freeText } == true
+            val keepsOpenText = !hasOpenTextOptions ||
+                question.answers.any { it.freeText && it.answerId in updatedSelection }
+            val updatedFreeText = if (keepsOpenText) {
+                state.freeTextAnswers
+            } else {
+                state.freeTextAnswers - questionId
+            }
+            state.copy(
+                selectedAnswers = selections,
+                freeTextAnswers = updatedFreeText,
+            )
         }
     }
 
     fun updateFreeText(questionId: String, value: String) {
         mutableUiState.update { state ->
+            val question = state.survey?.pages
+                ?.asSequence()
+                ?.flatMap { it.questions.asSequence() }
+                ?.firstOrNull { it.questionId == questionId }
+            val hasOpenTextOptions = question?.answers?.any { it.freeText } == true
+            val selected = state.selectedAnswers[questionId].orEmpty()
+            if (hasOpenTextOptions && question.answers.none { it.freeText && it.answerId in selected }) {
+                return@update state
+            }
             state.copy(
                 freeTextAnswers = state.freeTextAnswers + (questionId to value),
             )
@@ -152,7 +181,7 @@ class QuestionnaireDetailViewModel(
                         form = survey,
                         selectedAnswers = state.selectedAnswers,
                         freeTextAnswers = state.freeTextAnswers,
-                    )
+                    ).withOptionalLastQuestion()
                     mutableUiState.update {
                         it.copy(
                             survey = nextForm,
@@ -186,4 +215,25 @@ class QuestionnaireDetailViewModel(
             }
         }
     }
+}
+
+private fun QuestionnaireForm.withOptionalLastQuestion(): QuestionnaireForm {
+    val totalQuestions = pages.sumOf { it.questions.size }
+    if (totalQuestions <= 1) return this
+    val lastNonEmptyPageIndex = pages.indexOfLast { it.questions.isNotEmpty() }
+    if (lastNonEmptyPageIndex < 0) return this
+    return copy(
+        pages = pages.mapIndexed { pageIndex, page ->
+            if (pageIndex != lastNonEmptyPageIndex) {
+                page
+            } else {
+                val lastQuestionIndex = page.questions.lastIndex
+                page.copy(
+                    questions = page.questions.mapIndexed { qIndex, question ->
+                        if (qIndex == lastQuestionIndex) question.copy(required = false) else question
+                    },
+                )
+            }
+        },
+    )
 }

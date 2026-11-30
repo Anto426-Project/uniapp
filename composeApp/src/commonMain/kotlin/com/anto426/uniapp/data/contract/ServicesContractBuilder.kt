@@ -147,32 +147,40 @@ internal fun buildSurveySaveRequest(
     form: QuestionnaireForm,
     selectedAnswers: Map<String, Set<String>>,
     freeTextAnswers: Map<String, String>,
-): SurveySaveRequest =
-    SurveySaveRequest(
+): SurveySaveRequest {
+    val answersByPage = linkedMapOf<String, MutableList<SurveyAnswerSubmission>>()
+    form.pages.forEach { page ->
+        page.questions.forEach { question ->
+            val selected = selectedAnswers[question.questionId].orEmpty()
+            if (selected.isEmpty()) return@forEach
+            val targetPageId = question.pageId.ifBlank { page.pageId }
+            val pageAnswers = answersByPage.getOrPut(targetPageId) { mutableListOf() }
+            selected.forEach { answerId ->
+                val isFreeText = question.answers.any { it.answerId == answerId && it.freeText }
+                pageAnswers += SurveyAnswerSubmission(
+                    questionId = question.questionId,
+                    answerId = answerId,
+                    answerBody = if (isFreeText) {
+                        freeTextAnswers[question.questionId].orEmpty().trim()
+                    } else {
+                        ""
+                    },
+                )
+            }
+        }
+    }
+    return SurveySaveRequest(
         studentId = studentId,
         userCompId = userCompId,
         questCompId = questCompId,
-        surveyPageDtos = form.pages.map { page ->
+        surveyPageDtos = answersByPage.map { (pageId, answers) ->
             SurveyPageSubmission(
-                pageId = page.pageId,
-                ansBodyDto = page.questions.flatMap { question ->
-                    val selected = selectedAnswers[question.questionId].orEmpty()
-                    selected.map { answerId ->
-                        val isFreeText = question.answers.any { it.answerId == answerId && it.freeText }
-                        SurveyAnswerSubmission(
-                            questionId = question.questionId,
-                            answerId = answerId,
-                            answerBody = if (isFreeText) {
-                                freeTextAnswers[question.questionId].orEmpty().trim()
-                            } else {
-                                ""
-                            },
-                        )
-                    }
-                },
+                pageId = pageId,
+                ansBodyDto = answers,
             )
         },
     )
+}
 
 internal fun buildAttendanceContract(records: List<AttendanceRecord>): UniAttendanceContract {
     val courses = records.toAttendanceData()
@@ -237,21 +245,6 @@ internal fun List<ConnectedDevice>.toDeviceInfo(): List<DeviceInfo> =
             revocationToken = device.token,
         )
     }
-
-internal fun buildDevicesContract(
-    devices: List<ConnectedDevice>,
-    hasError: Boolean = false,
-): UniDevicesContract {
-    val mapped = devices.toDeviceInfo()
-    val current = mapped.firstOrNull { it.isCurrent }
-    val others = mapped.filterNot { it.isCurrent }
-    return UniDevicesContract(
-        devices = mapped,
-        currentDevice = current,
-        otherDevices = others,
-        canDisconnectAll = !hasError && others.isNotEmpty(),
-    )
-}
 
 // ============================================================================
 // 10. Campus (News & Contacts) Contract Builders
