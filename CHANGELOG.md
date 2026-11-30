@@ -1,3 +1,10 @@
+## [2.2.1] - 2026-11-30 (build set by CI)
+
+- **Allineamento protocollo UniMol 4.1.1 (`UniSDK 2.0.42`) e questionari rifiniti.** Aggiornato il protocollo client alla versione UniMol `4.1.1` con supporto al nuovo endpoint corsi Moodle e allineato il flusso di compilazione dei questionari: l’ultima domanda è facoltativa, le pagine vuote non vengono più inviate alla conferma, il campo testo libero (`open_text`) si abilita solo quando l’opzione corrispondente è selezionata (svuotandosi alla deselezione) e il salvataggio non dipende più dai dettagli studente.
+- **Prenotazione trasporti e notizie migliorate.** Rifinite le schermate di prenotazione navette (selezione tratta, direzione e date) e la resa delle card e dei dettagli notizie, insieme ai relativi test.
+- **Visualizzatore documenti e aggiornamenti più puliti.** Estratto lo stato del lettore documenti Android, corretto il contatore singolare «1 pagina», unificati i modelli di build con `UniSDK`, migliorati i messaggi di errore per notifiche e installazione aggiornamenti e aggiunta la simulazione dell’aggiornamento obbligatorio in build debug.
+- **Architettura dati, navigazione e dipendenze snellite.** Modularizzati gateway biblioteca, dataset, contratti dati, slot azioni e barra superiore di navigazione, rimossa la sincronizzazione cloud delle preferenze non più usata e aggiornato CameraX alla versione `1.7.0` (con traduzioni allineate in tutte e dieci le lingue).
+
 ## [2.2.0] - 2026-11-28 (build set by CI)
 
 - **Migrazione completa alle API native UniMol 4.0.0 (`UniSDK 2.0.41`).** Abbandonate le vecchie API `/3_0` e lo scraping HTML dei trasporti in favore del protocollo nativo `/api/v1` con sessione Bearer, rinnovo automatico del token, streaming progressivo e gestione corretta delle risposte vuote su cancellazione prenotazioni, domande e invio questionari.
