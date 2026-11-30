@@ -48,7 +48,10 @@ internal actual fun rememberPlatformAppUpdateEnvironment(): PlatformAppUpdateEnv
                     activityContext.startActivity(confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     UpdateInstallStatus.confirmationLaunched()
                 } catch (error: Exception) {
-                    UpdateInstallStatus.failed(context, "Impossibile aprire la conferma di installazione: ${error.message.orEmpty()}")
+                    UpdateInstallStatus.failed(
+                        context,
+                        getString(Res.string.msg_update_confirm_open_failed, error.message.orEmpty()),
+                    )
                 }
             }
         }
@@ -70,26 +73,7 @@ internal actual fun rememberPlatformAppUpdateEnvironment(): PlatformAppUpdateEnv
                 )
         AppInfoProvider.initialize(info)
         PlatformAppUpdateEnvironment(
-            installedBuild = InstalledAppBuild(
-                versionName = info.versionName,
-                versionCode = info.versionCode,
-                isDebuggable = info.isDebuggable,
-                applicationId = info.applicationId,
-                name = info.name,
-                platform = info.platform,
-                osVersion = info.osVersion,
-                deviceModel = info.deviceModel,
-                sourceRevision = info.sourceRevision,
-                appStoreUrl = info.appStoreUrl,
-                modules = info.modules.map {
-                    com.anto426.uniapp.updates.model.UniAppModuleBuildInfo(
-                        name = it.name,
-                        version = it.version,
-                        revision = it.revision,
-                        hasLocalChanges = it.hasLocalChanges,
-                    )
-                },
-            ),
+            installedBuild = info,
             launcher = AndroidDirectUpdateLauncher(context),
         )
     }

@@ -62,7 +62,6 @@ fun UniAppUpdateBanner(
     totalMb: Float = 0f,
     onDownload: () -> Unit = {},
     canDownload: Boolean = true,
-    onRestart: () -> Unit = {},
     onRetry: () -> Unit = {},
     onClick: (() -> Unit)? = null,
     title: String,
@@ -99,7 +98,6 @@ fun UniAppUpdateBanner(
                 totalMb = totalMb,
                 onDownload = onDownload,
                 canDownload = canDownload,
-                onRestart = onRestart,
                 onRetry = onRetry,
                 fontSize = heroFontSize,
                 cardHeight = height,
@@ -127,7 +125,6 @@ private fun UpdateBannerFrontFace(
     totalMb: Float,
     onDownload: () -> Unit,
     canDownload: Boolean,
-    onRestart: () -> Unit,
     onRetry: () -> Unit,
     fontSize: Int,
     cardHeight: Dp,
@@ -244,15 +241,6 @@ private fun UpdateBannerFrontFace(
                             appColorScheme = appColorScheme,
                         )
 
-                        UpdateState.RESTART_REQUIRED -> UpdateBannerActionFooter(
-                            message = stringResource(Res.string.ui_update_restart_info),
-                            messageColor = Color.White.copy(alpha = 0.88f),
-                            actionText = stringResource(Res.string.ui_update_restart),
-                            onAction = onRestart,
-                            actionEnabled = true,
-                            buttonVariant = LiquidButtonVariant.Primary,
-                        )
-
                         UpdateState.ERROR -> UpdateBannerActionFooter(
                             message = stringResource(Res.string.ui_update_error_desc),
                             messageColor = Color(0xFFFFB4AB),
@@ -288,12 +276,10 @@ private fun UpdateBannerMinimalStatusLine(
         UpdateState.DOWNLOADING -> stringResource(Res.string.ui_update_downloading)
         UpdateState.VERIFYING -> stringResource(Res.string.ui_update_verifying)
         UpdateState.INSTALLING -> stringResource(Res.string.ui_update_installing)
-        UpdateState.RESTART_REQUIRED -> stringResource(Res.string.ui_update_ready)
         UpdateState.ERROR -> stringResource(Res.string.ui_update_error_title)
     }
 
     val dotColor = when (state) {
-        UpdateState.RESTART_REQUIRED -> glassColors.success
         UpdateState.AVAILABLE -> if (isMandatory) glassColors.warning else warmAccent
         UpdateState.ERROR -> Color(0xFFFFB4AB)
         UpdateState.UP_TO_DATE,
@@ -308,8 +294,7 @@ private fun UpdateBannerMinimalStatusLine(
         state == UpdateState.AVAILABLE ||
         state == UpdateState.DOWNLOADING ||
         state == UpdateState.VERIFYING ||
-        state == UpdateState.INSTALLING ||
-        state == UpdateState.RESTART_REQUIRED
+        state == UpdateState.INSTALLING
 
     val fullText = if (!channelLabel.isNullOrBlank()) "$label · $channelLabel" else label
     MinimalStatusIndicatorRow(

@@ -1,29 +1,11 @@
 package com.anto426.uniapp.updates.model
 
+import com.anto426.unisdk.platform.AppInfo
+import com.anto426.unisdk.platform.AppModuleInfo
 import kotlinx.serialization.Serializable
 
-@Serializable
-data class UniAppModuleBuildInfo(
-    val name: String,
-    val version: String,
-    val revision: String = "",
-    val hasLocalChanges: Boolean = false,
-)
-
-@Serializable
-data class InstalledAppBuild(
-    val versionName: String = "unknown",
-    val versionCode: Int? = null,
-    val isDebuggable: Boolean = false,
-    val applicationId: String = "",
-    val name: String = "UniApp",
-    val platform: String = "unknown",
-    val osVersion: String = "",
-    val deviceModel: String = "",
-    val sourceRevision: String = "unknown",
-    val appStoreUrl: String? = null,
-    val modules: List<UniAppModuleBuildInfo> = emptyList(),
-)
+typealias UniAppModuleBuildInfo = AppModuleInfo
+typealias InstalledAppBuild = AppInfo
 
 @Serializable
 data class UniAppUpdateManifest(

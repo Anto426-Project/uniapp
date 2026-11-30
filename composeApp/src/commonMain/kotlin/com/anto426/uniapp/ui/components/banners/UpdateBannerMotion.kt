@@ -84,7 +84,6 @@ private fun UpdateState.motionStage(): Int = when (this) {
     UpdateState.DOWNLOADING -> 3
     UpdateState.VERIFYING -> 4
     UpdateState.INSTALLING -> 5
-    UpdateState.RESTART_REQUIRED -> 6
 }
 
 /**
@@ -354,7 +353,7 @@ internal fun UpdateBannerAtmosphereOverlay(
     warmAccent: Color,
     modifier: Modifier = Modifier,
 ) {
-    val isRevealState = state == UpdateState.AVAILABLE || state == UpdateState.RESTART_REQUIRED
+    val isRevealState = state == UpdateState.AVAILABLE
     val isWorkingState = state == UpdateState.CHECKING ||
         state == UpdateState.DOWNLOADING ||
         state == UpdateState.VERIFYING ||

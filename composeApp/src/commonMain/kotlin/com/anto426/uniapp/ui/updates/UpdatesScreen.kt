@@ -54,7 +54,6 @@ fun UpdatesScreen(
                 progress = uiState.progress,
                 downloadedMb = uiState.downloadedMb,
                 totalMb = uiState.totalMb,
-                onRestart = onOpenUpdate,
                 onRetry = onRetry,
             )
         }
@@ -93,12 +92,12 @@ fun UpdatesScreen(
 
         if (uiState.canSimulateMandatoryUpdate) {
             UniInsetGroup(
-                title = "Debug",
+                title = stringResource(Res.string.ui_update_debug_section),
                 entranceOrder = 2,
             ) {
                 UniInsetRow(
-                    title = "Simula aggiornamento obbligatorio",
-                    subtitle = "Mostra il flusso bloccante in build debug",
+                    title = stringResource(Res.string.ui_update_debug_simulate_mandatory),
+                    subtitle = stringResource(Res.string.ui_update_debug_simulate_mandatory_desc),
                     icon = LiquidIcons.Lock,
                     iconTint = if (uiState.isDebugMandatorySimulated) glassColors.warning else colorScheme.primary,
                     showDivider = false,

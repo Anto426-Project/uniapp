@@ -99,6 +99,5 @@ enum class UpdateState {
     DOWNLOADING,
     VERIFYING,
     INSTALLING,
-    RESTART_REQUIRED,
     ERROR,
 }
