@@ -16,7 +16,7 @@ activity-compose = "1.13.0"
 annotation = "1.11.0"
 androidx-appcompat = "1.8.0"
 androidx-core-ktx = "1.19.1"
-camerax = "1.6.2"
+camerax = "1.7.0"
 lifecycle = "2.11.1"
 navigation3 = "1.2.0"
 
@@ -41,7 +41,7 @@ robolectric = "4.18.1"
 
 # Published SDK versions. The binary downloader reads these exact versions.
 liquid-monet-sdk = "2.0.62"
-unisdk = "2.0.41"
+unisdk = "2.0.42"
 secure-storage-sdk = "1.0.17"
 firebase-connector-sdk = "1.0.11"
 doc-engine-sdk = "1.0.5"
