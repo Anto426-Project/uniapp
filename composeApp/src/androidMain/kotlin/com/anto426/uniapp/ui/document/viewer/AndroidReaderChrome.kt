@@ -92,7 +92,7 @@ internal fun ReaderTopChrome(
 ) {
     val visibilityProgress by animateLiquidFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = LiquidMotion.tween(LiquidMotion.FastDurationMillis),
+        animationSpec = LiquidMotion.snappySpring(),
         label = "ReaderTopChromeVisibility",
     )
     if (visibilityProgress <= 0.01f) return
@@ -358,7 +358,7 @@ internal fun ReaderQuickLookBottomPill(
 
     val visibilityProgress by animateLiquidFloatAsState(
         targetValue = if (visible && hasContent) 1f else 0f,
-        animationSpec = LiquidMotion.tween(LiquidMotion.FastDurationMillis),
+        animationSpec = LiquidMotion.snappySpring(),
         label = "ReaderBottomPillVisibility",
     )
     if (visibilityProgress <= 0.01f) return
