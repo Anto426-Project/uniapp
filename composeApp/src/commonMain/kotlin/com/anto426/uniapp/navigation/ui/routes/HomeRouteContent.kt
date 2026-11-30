@@ -50,8 +50,6 @@ internal fun HomeRouteContent(context: AppRouteContext) {
                 ),
             )
         },
-        onNextNews = homeViewModel::showNextNews,
-        onPreviousNews = homeViewModel::showPreviousNews,
         onSelectNews = homeViewModel::selectNews,
         onRefresh = { homeViewModel.refresh(force = true) },
         onToggleCustomization = homeViewModel::toggleCustomization,
@@ -109,6 +107,14 @@ internal fun NewsDetailRouteContent(
             sourceUrl = news.sourceUrl,
             type = news.type,
             onOpenSource = { url -> context.uriHandler.openUri(url) },
+            onOpenDocument = { url, docTitle ->
+                context.navigator.navigate(
+                    AppRoute.DocumentViewer(
+                        url = url,
+                        title = docTitle,
+                    ),
+                )
+            },
             onBack = { context.navigator.goBack() },
             newsDetailActionHost = newsDetailActionHost,
         )

@@ -109,7 +109,6 @@ internal fun TranscriptsRouteContent(
         UniTabContentHost(
             selectedTab = selectedPane,
             tabCount = tabs.size,
-            onTabSelected = { selectedPane = it },
             label = "TranscriptsTabs",
         ) { pane ->
             if (pane == 0) {
@@ -131,7 +130,6 @@ internal fun TranscriptsRouteContent(
                         onExamClick = { exam ->
                             if (exam.code.isNotBlank()) context.navigator.navigate(AppRoute.CourseDetail(exam.code))
                         },
-                        onOpenGrades = { context.navigator.navigate(AppRoute.Grades) },
                     )
                 }
             } else {
@@ -282,7 +280,6 @@ internal fun ExamsRouteContent(
             UniTabContentHost(
                 selectedTab = state.selectedTab,
                 tabCount = examTabs.size,
-                onTabSelected = model::selectTab,
                 label = "ExamsRouteTabs",
             ) { tab ->
                 if (tab == 2) {

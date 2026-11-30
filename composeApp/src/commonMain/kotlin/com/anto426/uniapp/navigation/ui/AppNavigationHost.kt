@@ -1,29 +1,17 @@
 package com.anto426.uniapp.navigation.ui
 
-
-
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.launch
-
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import com.anto426.uniapp.settings.presentation.AppThemeMode
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -40,66 +28,54 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.runtime.rememberDecoratedNavEntries
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
-import com.anto426.liquidmonet.components.layout.animatedswitcher.rememberLiquidContentTransition
 import com.anto426.liquidmonet.components.buttons.button.LiquidButton
 import com.anto426.liquidmonet.components.buttons.button.LiquidButtonVariant
 import com.anto426.liquidmonet.components.buttons.floatingactionbutton.LiquidFloatingActionButton
-import com.anto426.liquidmonet.components.display.badge.LiquidBadge
 import com.anto426.liquidmonet.components.feedback.dialog.LiquidDialog
 import com.anto426.liquidmonet.components.feedback.loading.LiquidLoading
 import com.anto426.liquidmonet.components.feedback.loading.LiquidLoadingSize
 import com.anto426.liquidmonet.components.feedback.loading.LiquidLoadingStyle
+import com.anto426.liquidmonet.components.layout.animatedswitcher.rememberLiquidContentTransition
 import com.anto426.liquidmonet.components.navigation.navigationbar.LiquidNavigationBar
 import com.anto426.liquidmonet.components.navigation.navigationbar.LiquidNavigationItem
 import com.anto426.liquidmonet.components.navigation.topbar.LiquidTopBar
-import com.anto426.liquidmonet.components.navigation.topbar.LiquidTopBarAction
 import com.anto426.liquidmonet.glass.LiquidBackground
 import com.anto426.liquidmonet.glass.LiquidBackgroundEffect
 import com.anto426.liquidmonet.glass.LiquidGlassScene
 import com.anto426.liquidmonet.icons.LiquidIcons
-import com.kyant.shapes.Capsule
 import com.anto426.uniapp.UniBackHandler
-import com.anto426.uniapp.account.model.UniAccountSummary
 import com.anto426.uniapp.account.presentation.AccountSwitcherViewModel
 import com.anto426.uniapp.app.runtime.UniAppRuntime
 import com.anto426.uniapp.data.UniAppInitialData
 import com.anto426.uniapp.feedback.runtime.AppToastManager
 import com.anto426.uniapp.feedback.runtime.LocalAppToastSink
 import com.anto426.uniapp.feedback.runtime.info
+import com.anto426.uniapp.localization.BindAppLanguage
 import com.anto426.uniapp.navigation.model.AppRoute
 import com.anto426.uniapp.navigation.model.appTopLevelRoutes
 import com.anto426.uniapp.navigation.model.topLevelParent
 import com.anto426.uniapp.navigation.presentation.AppShellViewModel
-import com.anto426.uniapp.navigation.runtime.AppNavigator
 import com.anto426.uniapp.navigation.runtime.rememberAppNavigationState
-import com.anto426.uniapp.localization.BindAppLanguage
+import com.anto426.uniapp.security.biometric.BiometricAuthenticator
 import com.anto426.uniapp.session.model.AppSessionState
 import com.anto426.uniapp.session.presentation.AppSessionViewModel
-import com.anto426.uniapp.security.biometric.BiometricAuthenticator
+import com.anto426.uniapp.settings.presentation.AppThemeMode
 import com.anto426.uniapp.settings.presentation.LanguageViewModel
 import com.anto426.uniapp.settings.presentation.SettingsViewModel
 import com.anto426.uniapp.settings.presentation.ThemeUiState
 import com.anto426.uniapp.settings.presentation.ThemeViewModel
-import com.anto426.uniapp.ui.components.layout.LocalNavigationBarVisible
 import com.anto426.uniapp.ui.components.layout.LocalUniScreenPadding
-import com.anto426.uniapp.ui.components.layout.UniContentHost
 import com.anto426.uniapp.ui.components.state.AppLoadingState
 import com.anto426.uniapp.ui.motion.LocalUniContentTransition
 import com.anto426.uniapp.ui.updates.ChangelogRoute
 import com.anto426.uniapp.ui.updates.UpdatesScreen
-import com.anto426.uniapp.account.model.UniProfileRole
 import com.anto426.uniapp.updates.presentation.AppUpdateViewModel
 import org.jetbrains.compose.resources.stringResource
 import uniapp.composeapp.generated.resources.*
@@ -141,51 +117,6 @@ internal fun AppNavigationHost(
     if (languageUiState.isLoaded) {
         BindAppLanguage(languageUiState.selectedLanguageCode)
     }
-    val cloudPrefsSync = remember(runtime.localDataStore) {
-        com.anto426.uniapp.settings.data.CloudPreferencesSyncManager(runtime.localDataStore)
-    }
-    val cloudSyncScope = androidx.compose.runtime.rememberCoroutineScope()
-    val isRealAccount = authenticatedAccount != null && !com.anto426.uniapp.demo.DemoAccount.isDemo(authenticatedAccount)
-    LaunchedEffect(accountId, ownedRepository, isRealAccount, languageUiState.isLoaded) {
-        if (isRealAccount && ownedRepository != null && languageUiState.isLoaded) {
-            cloudPrefsSync.syncOnAccountEnter(
-                accountId = accountId,
-                gateway = ownedRepository,
-                currentThemeMode = { themeViewModel.uiState.value.themeMode },
-                currentLanguageCode = { languageViewModel.uiState.value.selectedLanguageCode },
-                applyRemoteThemeMode = themeViewModel::applyCloudThemeMode,
-                applyRemoteLanguage = languageViewModel::applyCloudLanguage,
-            )
-        }
-    }
-    androidx.compose.runtime.DisposableEffect(accountId, ownedRepository, isRealAccount, themeViewModel, languageViewModel) {
-        if (isRealAccount && ownedRepository != null) {
-            themeViewModel.onThemeModeChanged = { nextMode ->
-                cloudSyncScope.launch {
-                    cloudPrefsSync.pushPreferences(
-                        accountId = accountId,
-                        gateway = ownedRepository,
-                        themeMode = nextMode,
-                        languageCode = languageViewModel.uiState.value.selectedLanguageCode,
-                    )
-                }
-            }
-            languageViewModel.onLanguageChanged = { nextLang ->
-                cloudSyncScope.launch {
-                    cloudPrefsSync.pushPreferences(
-                        accountId = accountId,
-                        gateway = ownedRepository,
-                        themeMode = themeViewModel.uiState.value.themeMode,
-                        languageCode = nextLang,
-                    )
-                }
-            }
-        }
-        onDispose {
-            themeViewModel.onThemeModeChanged = null
-            languageViewModel.onLanguageChanged = null
-        }
-    }
     val settingsViewModel =
         if (accountId.isNotBlank()) {
             viewModel(key = "app-settings|$accountId") {
@@ -205,23 +136,10 @@ internal fun AppNavigationHost(
     val notificationState by runtime.notificationManager.state.collectAsStateWithLifecycle()
     val storageResetNotice by sessionViewModel.storageResetNotice.collectAsStateWithLifecycle()
     com.anto426.uniapp.updates.platform.NotifyAvailableAppUpdate(updateUiState, notificationState.enabled)
-    val updateLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(updateLifecycle, accountRepository) {
-        updateLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
-            accountRepository.maintainFreshData()
-        }
-    }
-    LaunchedEffect(updateLifecycle, runtime) {
-        updateLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
-            while (true) {
-                runtime.updateController.refresh(force = false)
-                kotlinx.coroutines.delay(com.anto426.uniapp.data.UniCachePolicies.AppUpdate.maxAgeMillis)
-            }
-        }
-    }
-    LaunchedEffect(runtime) {
-        runtime.notificationManager.messages.collect { runtime.updateController.refresh() }
-    }
+    AppNavigationBackgroundEffects(
+        runtime = runtime,
+        accountRepository = accountRepository,
+    )
     val sessionRoute = navigator.sessionRoute
     // Wait for reconciliation before rendering restored session content.
     val isResolvingSessionRoute =
@@ -342,7 +260,7 @@ internal fun AppNavigationHost(
                         route = route,
                         shellViewModel = shellViewModel,
                         isSearchActive = shellUiState.isSearchActive,
-                        onOpenAttendanceScanner = { attendanceScannerActionHost.onOpenScanner?.invoke() },
+                        onOpenAttendanceScanner = { attendanceScannerActionHost.current?.invoke() },
                         newsDetailActionHost = newsDetailActionHost,
                         connectedDevicesActionHost = connectedDevicesActionHost,
                         account = authenticatedAccount,
@@ -380,7 +298,7 @@ internal fun AppNavigationHost(
                     }
 
                 is AppRoute.ReservationDetail ->
-                    reservationDeleteActionHost.action
+                    reservationDeleteActionHost.current
                         ?.takeIf { it.reservationId == visibleRoute.reservationId }
                         ?.let { action ->
                             LiquidFloatingActionButton(
@@ -434,7 +352,6 @@ internal fun AppNavigationHost(
             CompositionLocalProvider(
                 LocalAppToastSink provides toastManager,
                 LocalUniScreenPadding provides screenPadding,
-                LocalNavigationBarVisible provides shellUiState.isNavigationBarVisible,
             ) {
                 val sessionEntries = if (canShowSessionContent) {
                     // Navigation 3 may retain this entry while initialization changes the session.
@@ -615,180 +532,5 @@ internal fun AppNavigationHost(
             )
         }
     }
-    }
-}
-
-/**
- * Decorates every retained stack independently, as required by Navigation 3 for multiple stacks.
- * Only the active flow (plus Home for exit-through-Home) is exposed to [NavDisplay].
- */
-@Composable
-private fun com.anto426.uniapp.navigation.runtime.AppNavigationState.rememberDecoratedEntries(
-    entryProvider: (NavKey) -> NavEntry<NavKey>,
-): List<NavEntry<NavKey>> {
-    val decoratedEntries =
-        allBackStacks.associateWith { stack ->
-            rememberDecoratedNavEntries(
-                backStack = stack,
-                entryDecorators =
-                    listOf(
-                        rememberSaveableStateHolderNavEntryDecorator(),
-                        rememberViewModelStoreNavEntryDecorator(),
-                    ),
-                entryProvider = entryProvider,
-            )
-        }
-
-    return stacksInUse.flatMap { stack -> decoratedEntries.getValue(stack) }
-}
-
-@Composable
-private fun topBarActions(
-    route: AppRoute,
-    shellViewModel: AppShellViewModel,
-    isSearchActive: Boolean,
-    onOpenAttendanceScanner: () -> Unit,
-    newsDetailActionHost: NewsDetailActionHost,
-    connectedDevicesActionHost: ConnectedDevicesActionHost,
-    account: UniAccountSummary?,
-    onSelectProfile: (String) -> Unit,
-): List<LiquidTopBarAction> {
-    val contextualActions = when (route) {
-        is AppRoute.NewsDetail -> {
-            val detailActions: NewsDetailActions? = newsDetailActionHost.actions
-            val openOriginal = detailActions?.onOpenOriginal
-            val share = detailActions?.onShare
-            listOfNotNull(
-                if (openOriginal != null) {
-                    LiquidTopBarAction(
-                        icon = LiquidIcons.OpenInNew,
-                        label = stringResource(Res.string.ui_news_open_original),
-                        onClick = openOriginal,
-                    )
-                } else null,
-                if (share != null) {
-                    LiquidTopBarAction(
-                        icon = LiquidIcons.Share,
-                        label = stringResource(Res.string.ui_news_share),
-                        onClick = share,
-                    )
-                } else null,
-            )
-        }
-
-        AppRoute.Contacts,
-        AppRoute.Documents,
-        AppRoute.News,
-        AppRoute.Teachings,
-        AppRoute.Theses,
-        AppRoute.Reports,
-        ->
-            listOf(
-                LiquidTopBarAction(
-                    icon = if (isSearchActive) LiquidIcons.Close else LiquidIcons.Search,
-                    label = if (isSearchActive) stringResource(Res.string.ui_search_close) else stringResource(Res.string.msg_cerca_2),
-                    onClick = {
-                        if (isSearchActive) {
-                            shellViewModel.setSearchActive(false)
-                            shellViewModel.updateSearchQuery("")
-                        } else {
-                            shellViewModel.setSearchActive(true)
-                        }
-                    },
-                ),
-            )
-
-        AppRoute.Attendance ->
-            listOf(
-                LiquidTopBarAction(
-                    icon = LiquidIcons.QrCode,
-                    label = stringResource(Res.string.ui_attendance_action_scan),
-                    onClick = onOpenAttendanceScanner,
-                ),
-            )
-
-        AppRoute.Devices ->
-            connectedDevicesActionHost.onDisconnectAll?.let { disconnectAll ->
-                listOf(
-                    LiquidTopBarAction(
-                        icon = LiquidIcons.Close,
-                        label = stringResource(Res.string.ui_device_disconnect_all_title),
-                        onClick = disconnectAll,
-                    ),
-                )
-            }.orEmpty()
-
-        AppRoute.Transport -> emptyList()
-
-        else -> emptyList()
-    }
-    val profiles = account?.profiles?.distinctBy { it.profileId }.orEmpty()
-    val careerAction = if (route in appTopLevelRoutes && profiles.size > 1 && account != null) {
-        listOf(
-            LiquidTopBarAction(
-                icon = LiquidIcons.SwitchAccount,
-                label = stringResource(Res.string.ui_home_switch_career),
-                subItems = profiles.map { profile ->
-                    val role = stringResource(
-                        if (profile.type == UniProfileRole.PROFESSOR) {
-                            Res.string.ui_professor_role
-                        } else {
-                            Res.string.ui_student_role
-                        },
-                    )
-                    val profileName = profile.degreeName.ifBlank { profile.displayName }
-                    LiquidTopBarAction(
-                        icon = LiquidIcons.SwitchAccount,
-                        label = "$role · $profileName",
-                        selected = profile.profileId == account.activeProfileId,
-                        onClick = { onSelectProfile(profile.profileId) },
-                    )
-                },
-            ),
-        )
-    } else emptyList()
-    return contextualActions + careerAction
-}
-
-@Composable
-private fun TopBarOfflineBadge(
-    visible: Boolean,
-) {
-    UniContentHost(
-        targetState = visible,
-        contentAlignment = Alignment.CenterEnd,
-        label = "TopBarOfflineBadge",
-    ) { isVisible ->
-        if (isVisible) {
-            LiquidBadge(
-                shape = Capsule(),
-                modifier = Modifier.padding(end = 12.dp),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Icon(
-                        imageVector = LiquidIcons.WifiOff,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    Text(
-                        text = stringResource(Res.string.ui_status_offline),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                    )
-                }
-            }
-        }
     }
 }
