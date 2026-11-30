@@ -1,30 +1,43 @@
 package com.anto426.uniapp.ui.transport
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.anto426.liquidmonet.components.buttons.button.LiquidButton
 import com.anto426.liquidmonet.components.buttons.button.LiquidButtonSize
 import com.anto426.liquidmonet.components.buttons.button.LiquidButtonVariant
-import com.anto426.liquidmonet.components.display.sectionheader.LiquidSectionHeader
-import com.anto426.liquidmonet.components.display.sectionheader.LiquidSectionHeaderSize
-import com.anto426.liquidmonet.components.navigation.navigationbar.LiquidNavigationItem
-import com.anto426.liquidmonet.components.navigation.tabbar.LiquidTabBar
+import com.anto426.liquidmonet.components.feedback.loading.LiquidLoading
+import com.anto426.liquidmonet.components.feedback.loading.LiquidLoadingSize
 import com.anto426.liquidmonet.components.pickers.datepicker.LiquidDatePicker
 import com.anto426.liquidmonet.components.pickers.datepicker.rememberLiquidDatePickerState
 import com.anto426.liquidmonet.components.pickers.datepicker.state.LiquidDatePickerFilter
 import com.anto426.liquidmonet.components.pickers.datepicker.state.LiquidDatePickerLabels
 import com.anto426.liquidmonet.components.pickers.datepicker.state.LiquidDateSelectionMode
+import com.anto426.liquidmonet.components.selection.segmentedcontrol.LiquidSegment
+import com.anto426.liquidmonet.components.selection.segmentedcontrol.LiquidSegmentedControl
+import com.anto426.liquidmonet.components.selection.segmentedcontrol.LiquidSegmentedControlSize
 import com.anto426.liquidmonet.components.selection.select.LiquidSelect
 import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.uniapp.data.contract.TripBookingDirection
@@ -34,8 +47,8 @@ import com.anto426.uniapp.transport.presentation.isTransportDateBooked
 import com.anto426.uniapp.transport.presentation.transportBookingWindow
 import com.anto426.uniapp.ui.components.layout.UniAnimatedEntrance
 import com.anto426.uniapp.ui.components.layout.UniScreenColumn
-import com.anto426.uniapp.ui.transport.components.TransportBookingAvailabilityCard
-import com.anto426.uniapp.ui.transport.components.TransportBookingSummaryCard
+import com.anto426.uniapp.ui.transport.components.TransportActiveSeatAlertsCard
+import com.anto426.uniapp.ui.transport.components.TransportBookingSelectionCard
 import com.anto426.unisdk.model.TransportDirection
 import kotlin.time.Clock
 import kotlinx.datetime.LocalDate
@@ -52,10 +65,20 @@ fun TransportBookingScreen(
     onToggleSeatAlert: (LocalDate, TransportDirection, Boolean) -> Unit = { _, _, _ -> },
 ) {
     val haptics = LocalHapticFeedback.current
+    val colorScheme = MaterialTheme.colorScheme
     var selectedDirection by remember { mutableStateOf(TripBookingDirection.OUTBOUND) }
 
-    val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-    val lastBookableDate = remember(today) { transportBookingWindow(today).last() }
+    val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+    val bookingWindow = remember(today) { transportBookingWindow(today) }
+    val firstBookableDate = remember(bookingWindow, today) {
+        bookingWindow.firstOrNull { isTransportBookingDateAllowed(it, today) }
+            ?: bookingWindow.firstOrNull()
+            ?: today
+    }
+    val lastBookableDate = remember(bookingWindow, today) {
+        bookingWindow.lastOrNull() ?: today
+    }
+
     val bookedDescription = stringResource(Res.string.ui_transport_ride_booked)
     val fullDescription = stringResource(Res.string.ui_transport_calendar_full)
     val inactiveDescription = stringResource(Res.string.ui_transport_calendar_inactive)
@@ -69,6 +92,7 @@ fun TransportBookingScreen(
 
     val dateFilter = remember(
         today,
+        firstBookableDate,
         lastBookableDate,
         uiState.selectedRouteCode,
         selectedDirection,
@@ -79,7 +103,7 @@ fun TransportBookingScreen(
         inactiveDescription,
     ) {
         LiquidDatePickerFilter.range(
-            minDate = today,
+            minDate = firstBookableDate,
             maxDate = lastBookableDate,
             isSelectable = { date ->
                 isTransportBookingDateAllowed(date, today) &&
@@ -123,12 +147,15 @@ fun TransportBookingScreen(
             },
         )
     }
+
     val datePickerState = rememberLiquidDatePickerState(
-        initialDate = today,
+        initialDate = firstBookableDate,
         selectionMode = LiquidDateSelectionMode.Multiple,
         filter = dateFilter,
     )
     val availableSelectedDates = datePickerState.selectedDates
+    val sortedSelectedDates = remember(availableSelectedDates) { availableSelectedDates.sorted() }
+
     val defaultDatePickerLabels = LiquidDatePickerLabels.Default
     val monthsFullRaw = stringResource(Res.string.ui_calendar_months_full)
     val monthsShortRaw = stringResource(Res.string.ui_calendar_months_short)
@@ -171,27 +198,38 @@ fun TransportBookingScreen(
         )
     }
     val monthNamesShort = datePickerLabels.shortMonthNames
-    val directionTabs = listOf(
-        LiquidNavigationItem(
-            label = stringResource(Res.string.ui_transport_outbound_short),
-            icon = LiquidIcons.ArrowForward,
-        ),
-        LiquidNavigationItem(
-            label = stringResource(Res.string.ui_transport_return_short),
-            icon = LiquidIcons.ArrowBack,
-        ),
-        LiquidNavigationItem(
-            label = stringResource(Res.string.ui_transport_round_trip_short),
-            icon = LiquidIcons.Refresh,
-        ),
-    )
 
-    // Check if selected dates have at least one bookable seat (or calendar hasn't loaded yet)
-    val allSelectedUnavailable = remember(availableSelectedDates, selectedDirection, calendarDaysByIso) {
-        if (availableSelectedDates.isEmpty() || calendarDaysByIso.isEmpty()) {
+    val outboundShort = stringResource(Res.string.ui_transport_outbound_short)
+    val returnShort = stringResource(Res.string.ui_transport_return_short)
+    val roundTripShort = stringResource(Res.string.ui_transport_round_trip_short)
+    val directionSegments = remember(outboundShort, returnShort, roundTripShort) {
+        listOf(
+            LiquidSegment(label = outboundShort, icon = LiquidIcons.ArrowForward),
+            LiquidSegment(label = returnShort, icon = LiquidIcons.ArrowBack),
+            LiquidSegment(label = roundTripShort, icon = LiquidIcons.Refresh),
+        )
+    }
+    val selectedDirectionIndex = when (selectedDirection) {
+        TripBookingDirection.OUTBOUND -> 0
+        TripBookingDirection.RETURN -> 1
+        TripBookingDirection.ROUND_TRIP -> 2
+    }
+
+    val routeSeatAlerts = remember(uiState.seatAlerts, uiState.selectedRouteCode) {
+        if (uiState.selectedRouteCode.isBlank()) {
+            emptyList()
+        } else {
+            uiState.seatAlerts.filter {
+                it.routeCode.equals(uiState.selectedRouteCode, ignoreCase = true)
+            }
+        }
+    }
+
+    val allSelectedUnavailable = remember(sortedSelectedDates, selectedDirection, calendarDaysByIso) {
+        if (sortedSelectedDates.isEmpty() || calendarDaysByIso.isEmpty()) {
             false
         } else {
-            availableSelectedDates.all { date ->
+            sortedSelectedDates.all { date ->
                 val day = calendarDaysByIso[date.toString()] ?: return@all false
                 if (!day.active) return@all true
                 when (selectedDirection) {
@@ -203,16 +241,28 @@ fun TransportBookingScreen(
         }
     }
 
-    UniScreenColumn {
-        // 1. Selezione Tratta
-        UniAnimatedEntrance(order = 0) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LiquidSectionHeader(
-                    title = stringResource(Res.string.ui_trip_route),
-                    subtitle = stringResource(Res.string.ui_transport_route_subtitle),
-                    size = LiquidSectionHeaderSize.Small,
-                )
+    val totalRides = sortedSelectedDates.size * (if (selectedDirection == TripBookingDirection.ROUND_TRIP) 2 else 1)
+    val buttonText = when {
+        allSelectedUnavailable -> stringResource(Res.string.ui_transport_calendar_full)
+        selectedDirection == TripBookingDirection.ROUND_TRIP && sortedSelectedDates.size > 1 ->
+            stringResource(Res.string.ui_transport_confirm_rides_roundtrip, totalRides)
+        selectedDirection == TripBookingDirection.ROUND_TRIP ->
+            stringResource(Res.string.ui_transport_confirm_two_rides_roundtrip)
+        totalRides > 1 ->
+            stringResource(Res.string.ui_transport_confirm_rides, totalRides)
+        selectedDirection == TripBookingDirection.RETURN ->
+            stringResource(Res.string.ui_transport_confirm_return_ride)
+        else ->
+            stringResource(Res.string.ui_transport_confirm_outbound_ride)
+    }
 
+    UniScreenColumn {
+        // 1. Tratta & Direzione in un unico blocco compatto
+        UniAnimatedEntrance(order = 0) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 LiquidSelect(
                     items = uiState.routes,
                     selectedItem = uiState.selectedRoute.takeIf(String::isNotBlank),
@@ -221,26 +271,11 @@ fun TransportBookingScreen(
                     leadingIcon = LiquidIcons.ArrowForward,
                     modifier = Modifier.fillMaxWidth(),
                 )
-            }
-        }
 
-        // 2. Selezione Direzione (LiquidTabBar)
-        UniAnimatedEntrance(order = 1) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                LiquidSectionHeader(
-                    title = stringResource(Res.string.ui_transport_direction_title),
-                    subtitle = stringResource(Res.string.ui_transport_direction_subtitle),
-                    size = LiquidSectionHeaderSize.Small,
-                )
-
-                LiquidTabBar(
-                    items = directionTabs,
-                    selectedIndex = when (selectedDirection) {
-                        TripBookingDirection.OUTBOUND -> 0
-                        TripBookingDirection.RETURN -> 1
-                        TripBookingDirection.ROUND_TRIP -> 2
-                    },
-                    onTabSelected = { index ->
+                LiquidSegmentedControl(
+                    segments = directionSegments,
+                    selectedIndex = selectedDirectionIndex,
+                    onSegmentSelected = { index ->
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         selectedDirection = when (index) {
                             0 -> TripBookingDirection.OUTBOUND
@@ -248,34 +283,87 @@ fun TransportBookingScreen(
                             else -> TripBookingDirection.ROUND_TRIP
                         }
                     },
+                    size = LiquidSegmentedControlSize.Medium,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
 
-        // 3. Calendario Multi-Selezione Date (LiquidDatePicker con filtri)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            LiquidSectionHeader(
-                title = stringResource(Res.string.ui_transport_dates_title),
-                subtitle = stringResource(Res.string.ui_transport_booking_date_policy),
-                size = LiquidSectionHeaderSize.Small,
-            )
-
-            LiquidDatePicker(
-                state = datePickerState,
-                labels = datePickerLabels,
-                allowYearSelection = false,
-                showTodayAction = false,
-                showClearAction = true,
+        // 2. Calendario date prenotabili (aperto direttamente sul primo mese utile)
+        UniAnimatedEntrance(order = 1) {
+            Column(
                 modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.ui_transport_dates_title),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 15.sp,
+                            letterSpacing = (-0.2).sp,
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface,
+                    )
+                    if (uiState.isLoadingCalendar) {
+                        LiquidLoading(size = LiquidLoadingSize.Small)
+                    }
+                }
+
+                LiquidDatePicker(
+                    state = datePickerState,
+                    labels = datePickerLabels,
+                    allowYearSelection = false,
+                    showTodayAction = false,
+                    showClearAction = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                AnimatedVisibility(
+                    visible = sortedSelectedDates.isEmpty(),
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.ui_transport_booking_date_policy),
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
+                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+            }
+        }
+
+        // 3. Avvisi "posto liberato" attivi sulla tratta (quando nessuna data è selezionata)
+        AnimatedVisibility(
+            visible = sortedSelectedDates.isEmpty() && routeSeatAlerts.isNotEmpty(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            TransportActiveSeatAlertsCard(
+                alerts = routeSeatAlerts,
+                togglingSeatAlertKey = uiState.togglingSeatAlertKey,
+                monthNamesShort = monthNamesShort,
+                onToggleSeatAlert = onToggleSeatAlert,
             )
         }
 
-        // 4. Disponibilità posti per il/i giorno/i selezionato/i + avviso "posto liberato"
-        if (uiState.selectedRouteCode.isNotBlank() && availableSelectedDates.isNotEmpty()) {
-            TransportBookingAvailabilityCard(
+        // 4. Card unificata: tratta, disponibilità posti per data e toggle "Avvisami"
+        AnimatedVisibility(
+            visible = uiState.selectedRoute.isNotBlank() && sortedSelectedDates.isNotEmpty(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            TransportBookingSelectionCard(
+                selectedRoute = uiState.selectedRoute,
                 routeCode = uiState.selectedRouteCode,
-                selectedDates = availableSelectedDates.sorted(),
+                selectedDates = sortedSelectedDates,
                 selectedDirection = selectedDirection,
                 calendarDaysByIso = calendarDaysByIso,
                 isLoadingCalendar = uiState.isLoadingCalendar,
@@ -286,38 +374,14 @@ fun TransportBookingScreen(
             )
         }
 
-        // 5. Riepilogo Selezione (Pass Digitale di Prenotazione)
-        if (uiState.selectedRoute.isNotBlank() && availableSelectedDates.isNotEmpty()) {
-            TransportBookingSummaryCard(
-                selectedRoute = uiState.selectedRoute,
-                selectedDirection = selectedDirection,
-                availableSelectedDates = availableSelectedDates,
-                monthNamesShort = monthNamesShort,
-            )
-        }
-
-        // 6. Bottone di Conferma Prenotazione
-        val totalRides = availableSelectedDates.size * (if (selectedDirection == TripBookingDirection.ROUND_TRIP) 2 else 1)
-        val buttonText = when {
-            selectedDirection == TripBookingDirection.ROUND_TRIP && availableSelectedDates.size > 1 ->
-                stringResource(Res.string.ui_transport_confirm_rides_roundtrip, totalRides)
-            selectedDirection == TripBookingDirection.ROUND_TRIP ->
-                stringResource(Res.string.ui_transport_confirm_two_rides_roundtrip)
-            totalRides > 1 ->
-                stringResource(Res.string.ui_transport_confirm_rides, totalRides)
-            selectedDirection == TripBookingDirection.RETURN ->
-                stringResource(Res.string.ui_transport_confirm_return_ride)
-            else ->
-                stringResource(Res.string.ui_transport_confirm_outbound_ride)
-        }
-
+        // 5. Azione principale di conferma
         LiquidButton(
             text = buttonText,
             onClick = {
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                onBook(availableSelectedDates.toList().sorted(), selectedDirection)
+                onBook(sortedSelectedDates, selectedDirection)
             },
-            enabled = availableSelectedDates.isNotEmpty() && uiState.selectedRoute.isNotBlank() && !allSelectedUnavailable,
+            enabled = sortedSelectedDates.isNotEmpty() && uiState.selectedRoute.isNotBlank() && !allSelectedUnavailable,
             isLoading = uiState.isSubmitting,
             modifier = Modifier
                 .fillMaxWidth()

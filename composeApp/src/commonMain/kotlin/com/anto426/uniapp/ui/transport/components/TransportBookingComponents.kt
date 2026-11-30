@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,220 +43,16 @@ import kotlinx.datetime.number
 import org.jetbrains.compose.resources.stringResource
 import uniapp.composeapp.generated.resources.*
 
+private data class BookingLegEntry(
+    val label: String,
+    val direction: TransportDirection,
+    val isFull: Boolean,
+    val availableSeats: Int,
+)
+
 @Composable
-internal fun TransportBookingSummaryCard(
+internal fun TransportBookingSelectionCard(
     selectedRoute: String,
-    selectedDirection: TripBookingDirection,
-    availableSelectedDates: Set<LocalDate>,
-    monthNamesShort: List<String>,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val glassColors = LiquidGlassTheme.colors
-    val totalRides = availableSelectedDates.size * (if (selectedDirection == TripBookingDirection.ROUND_TRIP) 2 else 1)
-
-    LiquidCard(
-        shape = RoundedRectangle(28.dp),
-        contentPadding = PaddingValues(20.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        imageVector = LiquidIcons.Badge,
-                        contentDescription = null,
-                        tint = colorScheme.primary,
-                        modifier = Modifier.liquidIconContainer(
-                            containerSize = 34.dp,
-                            iconSize = 18.dp,
-                            containerColor = colorScheme.primary.copy(alpha = 0.14f),
-                            shape = RoundedRectangle(10.dp),
-                        ),
-                    )
-                    Text(
-                        text = stringResource(Res.string.ui_transport_summary_ride),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.25).sp,
-                        color = colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Spacer(Modifier.width(8.dp))
-
-                LiquidBadge(
-                    text = when (selectedDirection) {
-                        TripBookingDirection.ROUND_TRIP -> stringResource(Res.string.ui_transport_round_trip_caps)
-                        TripBookingDirection.RETURN -> stringResource(Res.string.ui_transport_return_only_caps)
-                        else -> stringResource(Res.string.ui_transport_outbound_only_caps)
-                    },
-                    containerColor = colorScheme.primary.copy(alpha = 0.14f),
-                    contentColor = colorScheme.primary,
-                )
-            }
-
-            val directions = if (selectedDirection == TripBookingDirection.ROUND_TRIP) {
-                listOf(TripBookingDirection.OUTBOUND, TripBookingDirection.RETURN)
-            } else {
-                listOf(selectedDirection)
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                directions.forEach { direction ->
-                    val display = transportRouteStopsFor(selectedRoute, direction)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (directions.size > 1) {
-                            Text(
-                                text = stringResource(
-                                    if (direction == TripBookingDirection.OUTBOUND) Res.string.ui_trip_outbound
-                                    else Res.string.ui_trip_return,
-                                ).uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp,
-                                color = colorScheme.primary,
-                            )
-                        }
-
-                        if (display.arrivalStop.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = display.departureStop,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-
-                                Icon(
-                                    imageVector = LiquidIcons.ArrowForward,
-                                    contentDescription = null,
-                                    tint = colorScheme.primary,
-                                    modifier = Modifier
-                                        .padding(horizontal = 10.dp)
-                                        .liquidIconContainer(
-                                            containerSize = 28.dp,
-                                            iconSize = 15.dp,
-                                            containerColor = colorScheme.primary.copy(alpha = 0.14f),
-                                            shape = CircleShape,
-                                        ),
-                                )
-
-                                Text(
-                                    text = display.arrivalStop,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                                )
-                            }
-                        } else {
-                            Text(
-                                text = display.label,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = colorScheme.primary,
-                            )
-                        }
-                    }
-                }
-            }
-
-            LiquidHorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        imageVector = LiquidIcons.Calendar,
-                        contentDescription = null,
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    val formattedDateSummary = remember(availableSelectedDates, monthNamesShort) {
-                        if (availableSelectedDates.size == 1) {
-                            val single = availableSelectedDates.first()
-                            "${single.day} ${monthNamesShort[single.month.number - 1]} ${single.year}"
-                        } else {
-                            availableSelectedDates.sorted().joinToString(", ") {
-                                "${it.day} ${monthNamesShort[it.month.number - 1]}"
-                            }
-                        }
-                    }
-                    Text(
-                        text = formattedDateSummary,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Spacer(Modifier.width(12.dp))
-
-                LiquidBadge(
-                    text = stringResource(
-                        Res.string.ui_transport_rides_guaranteed_format,
-                        totalRides,
-                        if (totalRides > 1) stringResource(Res.string.ui_transport_rides_plural) else stringResource(Res.string.ui_transport_ride_singular),
-                    ),
-                    containerColor = colorScheme.primary.copy(alpha = 0.14f),
-                    contentColor = colorScheme.primary,
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = LiquidIcons.Check,
-                    contentDescription = null,
-                    tint = glassColors.success,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = stringResource(Res.string.ui_transport_seat_reserved_title),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = glassColors.success,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun TransportBookingAvailabilityCard(
     routeCode: String,
     selectedDates: List<LocalDate>,
     selectedDirection: TripBookingDirection,
@@ -270,7 +64,37 @@ internal fun TransportBookingAvailabilityCard(
     onToggleSeatAlert: (LocalDate, TransportDirection, Boolean) -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val glassColors = LiquidGlassTheme.colors
+    val routeHeadline = remember(selectedRoute, selectedDirection) {
+        val stops = transportRouteStopsFor(
+            routeLabel = selectedRoute,
+            direction = if (selectedDirection == TripBookingDirection.RETURN) {
+                TripBookingDirection.RETURN
+            } else {
+                TripBookingDirection.OUTBOUND
+            },
+        )
+        if (stops.arrivalStop.isNotEmpty()) {
+            val separator = if (selectedDirection == TripBookingDirection.ROUND_TRIP) " ⇄ " else " → "
+            "${stops.departureStop}$separator${stops.arrivalStop}"
+        } else {
+            stops.label
+        }
+    }
+    val directionBadge = when (selectedDirection) {
+        TripBookingDirection.OUTBOUND -> stringResource(Res.string.ui_transport_outbound_short)
+        TripBookingDirection.RETURN -> stringResource(Res.string.ui_transport_return_short)
+        TripBookingDirection.ROUND_TRIP -> stringResource(Res.string.ui_transport_round_trip_short)
+    }
+    val directionIcon = when (selectedDirection) {
+        TripBookingDirection.OUTBOUND -> LiquidIcons.ArrowForward
+        TripBookingDirection.RETURN -> LiquidIcons.ArrowBack
+        TripBookingDirection.ROUND_TRIP -> LiquidIcons.Refresh
+    }
+    val outboundShort = stringResource(Res.string.ui_transport_outbound_short)
+    val returnShort = stringResource(Res.string.ui_transport_return_short)
+    val activeAlertKeys = remember(seatAlerts) {
+        seatAlerts.mapTo(HashSet()) { seatAlertKey(it.routeCode, it.date, it.direction) }
+    }
 
     LiquidCard(
         shape = RoundedRectangle(24.dp),
@@ -279,15 +103,16 @@ internal fun TransportBookingAvailabilityCard(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // Compact Route & Direction header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
-                    imageVector = LiquidIcons.Calendar,
+                    imageVector = directionIcon,
                     contentDescription = null,
                     tint = colorScheme.primary,
                     modifier = Modifier.liquidIconContainer(
@@ -298,50 +123,53 @@ internal fun TransportBookingAvailabilityCard(
                     ),
                 )
                 Text(
-                    text = stringResource(Res.string.ui_transport_booking_availability_title),
-                    style = MaterialTheme.typography.titleSmall,
+                    text = routeHeadline,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 15.sp,
+                        letterSpacing = (-0.2).sp,
+                    ),
                     fontWeight = FontWeight.Bold,
                     color = colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 if (isLoadingCalendar) {
                     LiquidLoading(size = LiquidLoadingSize.Small)
+                } else {
+                    LiquidBadge(
+                        text = directionBadge,
+                        containerColor = colorScheme.primary.copy(alpha = 0.14f),
+                        contentColor = colorScheme.primary,
+                    )
                 }
             }
 
-            selectedDates.forEachIndexed { dateIndex, date ->
-                key(date) {
-                    val dateIso = date.toString()
-                    val formattedDate = "${date.day} ${monthNamesShort[date.month.number - 1]} ${date.year}"
-                    val calDay = calendarDaysByIso[dateIso]
+            LiquidHorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (selectedDates.size > 1) {
-                            Text(
-                                text = formattedDate,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                        }
+            // Per-date live availability & inline seat-alert controls
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                selectedDates.forEachIndexed { dateIndex, date ->
+                    key(date) {
+                        val dateIso = date.toString()
+                        val formattedDate = formatBookingDate(date, monthNamesShort)
+                        val calDay = calendarDaysByIso[dateIso]
 
                         when {
                             calDay == null && isLoadingCalendar -> {
-                                Text(
-                                    text = stringResource(Res.string.ui_transport_booking_availability_loading),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colorScheme.onSurfaceVariant,
+                                BookingDateStatusRow(
+                                    label = formattedDate,
+                                    statusText = stringResource(Res.string.ui_transport_booking_availability_loading),
                                 )
                             }
 
                             calDay == null -> {
-                                Text(
-                                    text = stringResource(Res.string.ui_transport_booking_availability_unavailable),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colorScheme.onSurfaceVariant,
+                                BookingDateStatusRow(
+                                    label = formattedDate,
+                                    statusText = stringResource(Res.string.ui_transport_booking_availability_unavailable),
                                 )
                             }
 
@@ -353,7 +181,8 @@ internal fun TransportBookingAvailabilityCard(
                                 ) {
                                     Text(
                                         text = formattedDate,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                        fontWeight = FontWeight.SemiBold,
                                         color = colorScheme.onSurface,
                                     )
                                     LiquidBadge(
@@ -365,101 +194,268 @@ internal fun TransportBookingAvailabilityCard(
                             }
 
                             else -> {
-                                val legs = buildList {
-                                    if (selectedDirection != TripBookingDirection.RETURN) {
-                                        add(
-                                            Triple(
-                                                stringResource(Res.string.ui_transport_outbound_short),
-                                                TransportDirection.OUTBOUND,
-                                                calDay.outward,
-                                            ),
-                                        )
-                                    }
-                                    if (selectedDirection != TripBookingDirection.OUTBOUND) {
-                                        add(
-                                            Triple(
-                                                stringResource(Res.string.ui_transport_return_short),
-                                                TransportDirection.RETURN,
-                                                calDay.returnTrip,
-                                            ),
-                                        )
+                                val legs = remember(calDay, selectedDirection, outboundShort, returnShort) {
+                                    buildList {
+                                        if (selectedDirection != TripBookingDirection.RETURN) {
+                                            add(
+                                                BookingLegEntry(
+                                                    label = outboundShort,
+                                                    direction = TransportDirection.OUTBOUND,
+                                                    isFull = calDay.outward.isFull,
+                                                    availableSeats = calDay.outward.availableSeats,
+                                                ),
+                                            )
+                                        }
+                                        if (selectedDirection != TripBookingDirection.OUTBOUND) {
+                                            add(
+                                                BookingLegEntry(
+                                                    label = returnShort,
+                                                    direction = TransportDirection.RETURN,
+                                                    isFull = calDay.returnTrip.isFull,
+                                                    availableSeats = calDay.returnTrip.availableSeats,
+                                                ),
+                                            )
+                                        }
                                     }
                                 }
 
-                                legs.forEach { (legLabel, direction, availability) ->
-                                    val badgeColor = when {
-                                        availability.isFull -> colorScheme.error
-                                        availability.availableSeats <= 5 -> glassColors.warning
-                                        else -> glassColors.success
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (legs.size > 1) {
+                                        Text(
+                                            text = formattedDate,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colorScheme.onSurfaceVariant,
+                                        )
                                     }
-                                    val badgeText = if (availability.isFull) {
-                                        stringResource(Res.string.ui_transport_calendar_full)
-                                    } else {
-                                        stringResource(Res.string.ui_transport_calendar_seats, availability.availableSeats)
-                                    }
-                                    val hasAlert = seatAlerts.any {
-                                        it.routeCode.equals(routeCode, ignoreCase = true) &&
-                                            it.date == dateIso &&
-                                            it.direction == direction
-                                    }
-                                    val alertKey = seatAlertKey(routeCode, dateIso, direction)
 
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(
-                                                text = if (selectedDates.size == 1) "$legLabel · $formattedDate" else legLabel,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.Medium,
-                                                color = colorScheme.onSurface,
-                                            )
-                                            LiquidBadge(
-                                                text = badgeText,
-                                                containerColor = badgeColor.copy(alpha = 0.16f),
-                                                contentColor = badgeColor,
-                                            )
-                                        }
-
-                                        if (availability.isFull) {
-                                            LiquidButton(
-                                                text = stringResource(
-                                                    if (hasAlert) {
-                                                        Res.string.ui_transport_seat_alert_active
-                                                    } else {
-                                                        Res.string.ui_transport_seat_alert_button
-                                                    },
-                                                ),
-                                                onClick = { onToggleSeatAlert(date, direction, !hasAlert) },
-                                                isLoading = togglingSeatAlertKey == alertKey,
-                                                leadingIcon = {
-                                                    Icon(
-                                                        imageVector = if (hasAlert) LiquidIcons.Check else LiquidIcons.Notifications,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(16.dp),
-                                                    )
-                                                },
-                                                variant = if (hasAlert) LiquidButtonVariant.Primary else LiquidButtonVariant.Secondary,
-                                                size = LiquidButtonSize.Small,
-                                                modifier = Modifier.fillMaxWidth(),
-                                            )
-                                        }
+                                    legs.forEach { leg ->
+                                        val alertKey = seatAlertKey(routeCode, dateIso, leg.direction)
+                                        val hasAlert = alertKey in activeAlertKeys
+                                        BookingLegAvailabilityRow(
+                                            label = if (legs.size == 1) formattedDate else leg.label,
+                                            emphasizeLabel = legs.size == 1,
+                                            isFull = leg.isFull,
+                                            availableSeats = leg.availableSeats,
+                                            hasAlert = hasAlert,
+                                            isTogglingAlert = togglingSeatAlertKey == alertKey,
+                                            onToggleAlert = { onToggleSeatAlert(date, leg.direction, !hasAlert) },
+                                        )
                                     }
                                 }
                             }
                         }
+
+                        if (dateIndex < selectedDates.lastIndex) {
+                            LiquidHorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TransportActiveSeatAlertsCard(
+    alerts: List<TransportSeatAlert>,
+    togglingSeatAlertKey: String?,
+    monthNamesShort: List<String>,
+    onToggleSeatAlert: (LocalDate, TransportDirection, Boolean) -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val outboundShort = stringResource(Res.string.ui_transport_outbound_short)
+    val returnShort = stringResource(Res.string.ui_transport_return_short)
+
+    LiquidCard(
+        shape = RoundedRectangle(22.dp),
+        contentPadding = PaddingValues(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = LiquidIcons.Notifications,
+                    contentDescription = null,
+                    tint = colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = stringResource(Res.string.ui_transport_notifications_seat),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                LiquidBadge(
+                    text = alerts.size.toString(),
+                    containerColor = colorScheme.primary.copy(alpha = 0.14f),
+                    contentColor = colorScheme.primary,
+                )
+            }
+
+            alerts.forEachIndexed { index, alert ->
+                val alertKey = seatAlertKey(alert.routeCode, alert.date, alert.direction)
+                key(alertKey) {
+                    val parsedDate = remember(alert.date) {
+                        runCatching { LocalDate.parse(alert.date) }.getOrNull()
+                    }
+                    val dateLabel = parsedDate?.let { formatBookingDate(it, monthNamesShort) } ?: alert.date
+                    val directionLabel = if (alert.direction == TransportDirection.RETURN) returnShort else outboundShort
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "$dateLabel · $directionLabel",
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Medium,
+                            color = colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (parsedDate != null) {
+                            Spacer(Modifier.width(8.dp))
+                            LiquidButton(
+                                text = stringResource(Res.string.ui_transport_seat_alert_active),
+                                onClick = { onToggleSeatAlert(parsedDate, alert.direction, false) },
+                                isLoading = togglingSeatAlertKey == alertKey,
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = LiquidIcons.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                },
+                                variant = LiquidButtonVariant.Tonal,
+                                size = LiquidButtonSize.Small,
+                            )
+                        }
                     }
 
-                    if (dateIndex < selectedDates.lastIndex) {
+                    if (index < alerts.lastIndex) {
                         LiquidHorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun BookingDateStatusRow(
+    label: String,
+    statusText: String,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.SemiBold,
+            color = colorScheme.onSurface,
+        )
+        Text(
+            text = statusText,
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun BookingLegAvailabilityRow(
+    label: String,
+    emphasizeLabel: Boolean,
+    isFull: Boolean,
+    availableSeats: Int,
+    hasAlert: Boolean,
+    isTogglingAlert: Boolean,
+    onToggleAlert: () -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val glassColors = LiquidGlassTheme.colors
+    val badgeColor = when {
+        isFull -> colorScheme.error
+        availableSeats <= 5 -> glassColors.warning
+        else -> glassColors.success
+    }
+    val badgeText = if (isFull) {
+        stringResource(Res.string.ui_transport_calendar_full)
+    } else {
+        stringResource(Res.string.ui_transport_calendar_seats, availableSeats)
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = (if (emphasizeLabel) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall)
+                    .copy(fontFeatureSettings = "tnum"),
+                fontWeight = if (emphasizeLabel) FontWeight.SemiBold else FontWeight.Medium,
+                color = colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            LiquidBadge(
+                text = badgeText,
+                containerColor = badgeColor.copy(alpha = 0.16f),
+                contentColor = badgeColor,
+            )
+        }
+
+        if (isFull) {
+            LiquidButton(
+                text = stringResource(
+                    if (hasAlert) {
+                        Res.string.ui_transport_seat_alert_active
+                    } else {
+                        Res.string.ui_transport_seat_alert_button
+                    },
+                ),
+                onClick = onToggleAlert,
+                isLoading = isTogglingAlert,
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (hasAlert) LiquidIcons.Check else LiquidIcons.Notifications,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+                variant = if (hasAlert) LiquidButtonVariant.Secondary else LiquidButtonVariant.Tonal,
+                size = LiquidButtonSize.Small,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+private fun formatBookingDate(date: LocalDate, monthNamesShort: List<String>): String {
+    val monthLabel = monthNamesShort.getOrElse(date.month.number - 1) { date.month.number.toString() }
+    return "${date.day} $monthLabel ${date.year}"
 }

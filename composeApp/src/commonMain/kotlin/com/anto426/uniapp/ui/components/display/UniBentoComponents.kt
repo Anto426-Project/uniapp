@@ -59,10 +59,8 @@ fun UniCircularProgressRing(
     size: Dp = 68.dp,
     strokeWidth: Dp = 6.dp,
     primaryColor: Color = MaterialTheme.colorScheme.primary,
-    secondaryColor: Color = MaterialTheme.colorScheme.tertiary,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    @Suppress("UNUSED_EXPRESSION") secondaryColor
 
     Box(
         modifier = modifier.size(size),

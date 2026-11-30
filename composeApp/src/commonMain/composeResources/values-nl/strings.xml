@@ -495,7 +495,7 @@
     <string name="nav_route_transport_title">Vervoer</string>
     <string name="nav_route_transport_subtitle">Shuttles en dienstregelingen</string>
     <string name="nav_route_transport_booking_title">Stoelreservering</string>
-    <string name="nav_route_transport_booking_subtitle">Selecteer datum en tijd</string>
+    <string name="nav_route_transport_booking_subtitle">Kies route, richting en data</string>
     <string name="nav_route_reservation_detail_default_title">Reservering</string>
     <string name="nav_route_reservation_detail_subtitle">Info zitplaats aan boord</string>
     <string name="nav_route_transcripts_title">Studieloopbaan</string>
@@ -1511,6 +1511,7 @@
     <string name="ui_document_viewer_untrusted_url">Untrusted document address.</string>
     <string name="ui_document_viewer_open_external">Open in browser</string>
     <string name="ui_document_viewer_page_counter">%1$d pages</string>
+    <string name="ui_document_viewer_page_single">1 pagina</string>
     <string name="ui_document_viewer_search_hint">Zoeken in document...</string>
     <string name="ui_document_viewer_search_matches">%1$d resultaten</string>
     <string name="ui_document_viewer_search_empty">Geen resultaten gevonden</string>

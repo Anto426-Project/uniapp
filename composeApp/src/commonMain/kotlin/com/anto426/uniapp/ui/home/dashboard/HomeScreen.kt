@@ -29,8 +29,6 @@ fun HomeScreen(
     onOpenNews: () -> Unit = {},
     onOpenBadge: () -> Unit = {},
     onShowNews: (NewsItem) -> Unit,
-    onNextNews: () -> Unit = {},
-    onPreviousNews: () -> Unit = {},
     onSelectNews: (Int) -> Unit = {},
     onRefresh: () -> Unit = {},
     onToggleCustomization: () -> Unit,

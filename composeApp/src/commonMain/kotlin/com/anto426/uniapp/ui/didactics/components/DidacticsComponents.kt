@@ -33,8 +33,8 @@ import com.anto426.liquidmonet.components.display.sectionheader.LiquidSectionHea
 import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.liquidmonet.theme.LiquidGlassTheme
 import com.anto426.uniapp.didactics.presentation.DidacticsDashboardUiState
-import com.anto426.uniapp.ui.components.items.DidacticItem
-import com.anto426.uniapp.ui.components.items.DidacticRow
+import com.anto426.uniapp.ui.components.display.UniBentoTile
+import com.anto426.uniapp.ui.components.display.UniBentoTileRow
 import com.anto426.uniapp.ui.components.layout.UniAnimatedEntrance
 import com.anto426.uniapp.ui.components.layout.UniScreenColumn
 import com.kyant.shapes.Capsule
@@ -158,68 +158,68 @@ fun ProfessorDidacticsContent(
                     subtitle = stringResource(Res.string.ui_professor_didactics_tools_subtitle),
                 )
 
-                DidacticRow(
+                UniBentoTileRow(
                     item1 = {
-                        DidacticItem(
+                        UniBentoTile(
                             title = stringResource(Res.string.ui_professor_teachings),
                             subtitle = stringResource(Res.string.ui_professor_teachings_subtitle),
                             icon = LiquidIcons.MenuBook,
                             badgeCount = uiState.teachingCount.takeIf { it > 0 },
-                            iconColor = colorScheme.primary,
+                            iconTint = colorScheme.primary,
                             onClick = onOpenTeachings,
                         )
                     },
                     item2 = {
-                        DidacticItem(
+                        UniBentoTile(
                             title = stringResource(Res.string.ui_professor_exam_rounds),
                             subtitle = stringResource(Res.string.ui_professor_exam_rounds_subtitle),
                             icon = LiquidIcons.Calendar,
                             badgeCount = uiState.openExamRounds.takeIf { it > 0 },
-                            iconColor = colorScheme.tertiary,
+                            iconTint = colorScheme.tertiary,
                             onClick = onOpenExams,
                         )
                     },
                 )
 
-                DidacticRow(
+                UniBentoTileRow(
                     item1 = {
-                        DidacticItem(
+                        UniBentoTile(
                             title = stringResource(Res.string.ui_professor_theses),
                             subtitle = stringResource(Res.string.ui_professor_theses_subtitle),
                             icon = LiquidIcons.Assignment,
                             badgeCount = uiState.thesisCount.takeIf { it > 0 },
-                            iconColor = glassColors.warning,
+                            iconTint = glassColors.warning,
                             onClick = onOpenTheses,
                         )
                     },
                     item2 = {
-                        DidacticItem(
+                        UniBentoTile(
                             title = stringResource(Res.string.ui_professor_reports),
                             subtitle = stringResource(Res.string.ui_professor_reports_subtitle),
                             icon = LiquidIcons.Edit,
                             badgeCount = uiState.reportCount.takeIf { it > 0 },
-                            iconColor = colorScheme.secondary,
+                            iconTint = colorScheme.secondary,
                             onClick = onOpenReports,
                         )
                     },
                 )
 
-                DidacticRow(
+                UniBentoTileRow(
                     item1 = {
-                        DidacticItem(
+                        UniBentoTile(
                             title = stringResource(Res.string.nav_route_news_title),
                             subtitle = stringResource(Res.string.nav_route_news_subtitle),
                             icon = LiquidIcons.Notifications,
-                            iconColor = colorScheme.primary,
+                            iconTint = colorScheme.primary,
                             onClick = onOpenNews,
                         )
                     },
                     item2 = {
-                        DidacticItem(
+                        UniBentoTile(
                             title = stringResource(Res.string.ui_settings),
                             subtitle = stringResource(Res.string.ui_professor_settings_subtitle),
                             icon = LiquidIcons.Settings,
-                            iconColor = colorScheme.tertiary,
+                            iconTint = colorScheme.tertiary,
                             onClick = onOpenSettings,
                         )
                     },
@@ -235,30 +235,13 @@ private fun ProfessorHeroStat(
     label: String,
     accentColor: Color,
     modifier: Modifier = Modifier,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Black,
-            letterSpacing = (-0.6).sp,
-            color = accentColor,
-            maxLines = 1,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
+) = com.anto426.uniapp.ui.components.display.UniInlineStat(
+    value = value,
+    label = label,
+    accentColor = accentColor,
+    modifier = modifier,
+    letterSpacing = (-0.6).sp,
+)
 
 @Composable
 fun YearProgress(year: String, isCompleted: Boolean, colorScheme: ColorScheme) {

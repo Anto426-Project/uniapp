@@ -232,7 +232,6 @@ internal fun GradesSimulatorTab(
                         size = 78.dp,
                         strokeWidth = 6.dp,
                         primaryColor = accent,
-                        secondaryColor = colors.primary,
                     )
                 }
 

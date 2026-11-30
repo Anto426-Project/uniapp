@@ -22,28 +22,13 @@ internal fun TaxesHeroMetric(
     value: String,
     valueColor: Color,
     modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = valueColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
+) = com.anto426.uniapp.ui.components.display.UniMetricTile(
+    label = label,
+    value = value,
+    valueColor = valueColor,
+    modifier = modifier,
+    labelMaxLines = 1,
+)
 
 internal data class ContactDetailField(
     val label: StringResource,

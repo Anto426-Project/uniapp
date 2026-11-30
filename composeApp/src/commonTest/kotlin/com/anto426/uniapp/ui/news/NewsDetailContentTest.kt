@@ -202,4 +202,16 @@ class NewsDetailContentTest {
         assertFalse(plain.contains("**"))
         assertFalse(plain.contains("__"))
     }
+
+    @Test
+    fun newsDocumentLinksRouteTrustedUnimolDocumentsToInAppViewer() {
+        assertTrue(shouldOpenNewsUrlInDocumentViewer("https://apistrapi.unimol.it/uploads/Bando_2026.pdf"))
+        assertTrue(shouldOpenNewsUrlInDocumentViewer("https://www3.unimol.it/files/modulo.docx?v=1"))
+        assertTrue(shouldOpenNewsUrlInDocumentViewer("https://apistrapi.unimol.it/uploads/allegato_senza_estensione"))
+
+        assertFalse(shouldOpenNewsUrlInDocumentViewer("https://www3.unimol.it/notizie/42"))
+        assertFalse(shouldOpenNewsUrlInDocumentViewer("https://apistrapi.unimol.it/uploads/archivio.zip"))
+        assertFalse(shouldOpenNewsUrlInDocumentViewer("https://apistrapi.unimol.it/uploads/locandina.png"))
+        assertFalse(shouldOpenNewsUrlInDocumentViewer("https://example.com/esterno.pdf"))
+    }
 }

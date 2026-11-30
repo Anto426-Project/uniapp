@@ -27,7 +27,7 @@ import com.anto426.liquidmonet.components.buttons.button.LiquidButtonVariant
 import com.anto426.liquidmonet.components.cards.card.LiquidCard
 import com.anto426.liquidmonet.components.display.badge.LiquidBadge
 import com.anto426.liquidmonet.components.display.divider.LiquidHorizontalDivider
-import com.anto426.liquidmonet.components.display.emptystate.LiquidEmptyState
+import com.anto426.uniapp.ui.components.state.UniExpressiveStatusState
 import com.anto426.liquidmonet.components.display.iconcontainer.liquidIconContainer
 import com.anto426.liquidmonet.components.display.sectionheader.LiquidSectionHeader
 import com.anto426.liquidmonet.components.feedback.dialog.LiquidDialog
@@ -210,10 +210,11 @@ fun LibraryBookDetailScreen(
         )
 
         if (book.actions.isEmpty()) {
-            LiquidEmptyState(
+            UniExpressiveStatusState(
                 title = stringResource(Res.string.ui_library_no_actions),
                 description = stringResource(Res.string.ui_state_no_data),
-                icon = LiquidIcons.MenuBook,
+                mainIcon = LiquidIcons.MenuBook,
+                inline = true,
             )
         } else {
             UniInsetGroup(cornerRadius = 22.dp) {

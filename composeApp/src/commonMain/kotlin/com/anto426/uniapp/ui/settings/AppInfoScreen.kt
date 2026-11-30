@@ -8,7 +8,6 @@ import androidx.compose.ui.unit.dp
 import com.anto426.liquidmonet.components.display.badge.LiquidBadge
 import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.liquidmonet.theme.LiquidGlassTheme
-import com.anto426.uniapp.model.updates.UpdateState
 import com.anto426.uniapp.ui.components.banners.UniAppInfoBanner
 import com.anto426.uniapp.ui.components.display.UniInsetGroup
 import com.anto426.uniapp.ui.components.display.UniInsetRow
@@ -40,13 +39,13 @@ fun AppInfoScreen(
     val rawVersion = appInfo.versionName.takeUnless { it == "unknown" || it.isBlank() }
         ?: updateUiState?.installedVersion.orEmpty().ifBlank { "2.0.0" }
     val displayVersion = rawVersion.substringBefore('-').substringBefore('+')
-    val bannerStatusBadge = when {
-        isUpdateAvailable -> stringResource(
+    val bannerStatusBadge = if (isUpdateAvailable) {
+        stringResource(
             if (updateUiState.isMandatory) Res.string.ui_update_mandatory
             else Res.string.ui_update_news,
         )
-        updateUiState?.bannerState == UpdateState.RESTART_REQUIRED -> stringResource(Res.string.ui_update_ready)
-        else -> null
+    } else {
+        null
     }
 
     UniScreenColumn {

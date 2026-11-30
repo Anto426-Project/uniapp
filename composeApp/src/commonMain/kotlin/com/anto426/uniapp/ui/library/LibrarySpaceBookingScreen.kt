@@ -21,7 +21,7 @@ import com.anto426.liquidmonet.components.cards.card.LiquidCard
 import com.anto426.liquidmonet.components.cards.preferenceitem.LiquidPreferenceItem
 import com.anto426.liquidmonet.components.display.badge.LiquidBadge
 import com.anto426.liquidmonet.components.display.divider.LiquidHorizontalDivider
-import com.anto426.liquidmonet.components.display.emptystate.LiquidEmptyState
+import com.anto426.uniapp.ui.components.state.UniExpressiveStatusState
 import com.anto426.liquidmonet.components.feedback.loading.LiquidLoading
 import com.anto426.liquidmonet.components.feedback.loading.LiquidLoadingSize
 import com.anto426.liquidmonet.components.feedback.loading.LiquidLoadingStyle
@@ -165,10 +165,11 @@ fun LibrarySpaceBookingScreen(
                         }
                     } else if (calendar != null) {
                         if (calendar.slots.isEmpty()) {
-                            LiquidEmptyState(
+                            UniExpressiveStatusState(
                                 title = stringResource(Res.string.ui_library_booking_slots_empty),
                                 description = stringResource(Res.string.ui_state_no_data),
-                                icon = LiquidIcons.Calendar,
+                                mainIcon = LiquidIcons.Calendar,
+                                inline = true,
                             )
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

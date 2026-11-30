@@ -32,7 +32,7 @@ import com.anto426.liquidmonet.components.buttons.button.LiquidButtonVariant
 import com.anto426.liquidmonet.components.cards.card.LiquidCard
 import com.anto426.liquidmonet.components.display.badge.LiquidBadge
 import com.anto426.liquidmonet.components.display.divider.LiquidHorizontalDivider
-import com.anto426.liquidmonet.components.display.emptystate.LiquidEmptyState
+import com.anto426.uniapp.ui.components.state.UniExpressiveStatusState
 import com.anto426.liquidmonet.components.display.iconcontainer.liquidIconContainer
 import com.anto426.liquidmonet.components.display.sectionheader.LiquidSectionHeader
 import com.anto426.liquidmonet.components.feedback.dialog.LiquidDialog
@@ -219,14 +219,16 @@ internal fun LibraryCatalogTab(
                     }
 
                     1 -> {
-                        LiquidEmptyState(
+                        UniExpressiveStatusState(
+                            isError = true,
                             title = stringResource(Res.string.ui_state_error_title),
                             description = uiState.catalogError.orEmpty(),
-                            icon = LiquidIcons.Warning,
-                            actionButtonText = stringResource(Res.string.ui_retry),
+                            mainIcon = LiquidIcons.Warning,
+                            actionLabel = stringResource(Res.string.ui_retry),
                             onActionClick = {
                                 onSearch(uiState.submittedQuery.ifBlank { uiState.query }, uiState.currentPage)
                             },
+                            inline = true,
                         )
                     }
 
@@ -282,10 +284,11 @@ internal fun LibraryCatalogTab(
                     }
 
                     3 -> {
-                        LiquidEmptyState(
+                        UniExpressiveStatusState(
                             title = stringResource(Res.string.ui_library_results_empty),
                             description = stringResource(Res.string.ui_library_results_empty_desc),
-                            icon = LiquidIcons.Search,
+                            mainIcon = LiquidIcons.Search,
+                            inline = true,
                         )
                     }
 

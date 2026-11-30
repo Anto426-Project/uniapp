@@ -495,7 +495,7 @@
     <string name="nav_route_transport_title">シャトルバス</string>
     <string name="nav_route_transport_subtitle">路線と時刻表</string>
     <string name="nav_route_transport_booking_title">座席予約</string>
-    <string name="nav_route_transport_booking_subtitle">日時を選択</string>
+    <string name="nav_route_transport_booking_subtitle">路線・方向・日付を選択</string>
     <string name="nav_route_reservation_detail_default_title">予約</string>
     <string name="nav_route_reservation_detail_subtitle">座席情報</string>
     <string name="nav_route_transcripts_title">履修履歴</string>
@@ -1511,6 +1511,7 @@
     <string name="ui_document_viewer_untrusted_url">Untrusted document address.</string>
     <string name="ui_document_viewer_open_external">Open in browser</string>
     <string name="ui_document_viewer_page_counter">%1$d pages</string>
+    <string name="ui_document_viewer_page_single">1ページ</string>
     <string name="ui_document_viewer_search_hint">文書内を検索...</string>
     <string name="ui_document_viewer_search_matches">%1$d件一致</string>
     <string name="ui_document_viewer_search_empty">一致する結果がありません</string>

@@ -2,16 +2,19 @@ package com.anto426.uniapp.ui.transport
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.anto426.liquidmonet.components.display.emptystate.LiquidEmptyState
+import com.anto426.uniapp.ui.components.state.UniExpressiveStatusState
 import com.anto426.liquidmonet.components.display.sectionheader.LiquidSectionHeader
 import com.anto426.liquidmonet.components.navigation.navigationbar.LiquidNavigationItem
 import com.anto426.liquidmonet.components.navigation.tabbar.LiquidTabBar
@@ -76,7 +79,6 @@ fun TransportScreen(
         UniTabContentHost(
             selectedTab = activeTab,
             tabCount = transportTabs.size,
-            onTabSelected = onTabSelected,
             label = "TransportScreenTabs",
         ) { tab ->
             when (tab) {
@@ -111,21 +113,22 @@ private fun TransportShuttlesTabContent(
     onBookClick: (() -> Unit)?,
 ) {
     var directionFilter by rememberSaveable { mutableStateOf(TransportDirectionFilter.ALL) }
-    val allReservations = uiState.days.flatMap { it.reservations }
-    val outboundCount = allReservations.count { it.direction == TripDirection.ANDATA }
-    val returnCount = allReservations.count { it.direction == TripDirection.RITORNO }
+    val allReservations = remember(uiState.days) { uiState.days.flatMap { it.reservations } }
+    val outboundCount = remember(allReservations) { allReservations.count { it.direction == TripDirection.ANDATA } }
+    val returnCount = remember(allReservations) { allReservations.count { it.direction == TripDirection.RITORNO } }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         if (allReservations.isEmpty()) {
-            LiquidEmptyState(
+            UniExpressiveStatusState(
                 title = stringResource(Res.string.ui_transport_empty_reservations),
                 description = stringResource(Res.string.ui_state_no_data),
-                icon = LiquidIcons.Calendar,
-                actionButtonText = onBookClick?.let { stringResource(Res.string.ui_transport_book_ride) },
+                mainIcon = LiquidIcons.Calendar,
+                actionLabel = onBookClick?.let { stringResource(Res.string.ui_transport_book_ride) },
                 onActionClick = onBookClick,
+                inline = true,
             )
         } else {
             if (outboundCount > 0 && returnCount > 0) {
@@ -149,19 +152,22 @@ private fun TransportShuttlesTabContent(
                 }
             }
 
-            val activeFilteredDays = uiState.days.mapNotNull { day ->
-                val visibleReservations = when (directionFilter) {
-                    TransportDirectionFilter.ALL -> day.reservations
-                    TransportDirectionFilter.OUTBOUND -> day.reservations.filter { it.direction == TripDirection.ANDATA }
-                    TransportDirectionFilter.RETURN -> day.reservations.filter { it.direction == TripDirection.RITORNO }
+            val activeFilteredDays = remember(uiState.days, directionFilter) {
+                uiState.days.mapNotNull { day ->
+                    val visibleReservations = when (directionFilter) {
+                        TransportDirectionFilter.ALL -> day.reservations
+                        TransportDirectionFilter.OUTBOUND -> day.reservations.filter { it.direction == TripDirection.ANDATA }
+                        TransportDirectionFilter.RETURN -> day.reservations.filter { it.direction == TripDirection.RITORNO }
+                    }
+                    if (visibleReservations.isEmpty()) null else day.copy(reservations = visibleReservations)
                 }
-                if (visibleReservations.isEmpty()) null else day.copy(reservations = visibleReservations)
             }
 
             if (activeFilteredDays.isEmpty()) {
-                LiquidEmptyState(
+                UniExpressiveStatusState(
                     title = stringResource(Res.string.ui_transport_filter_empty),
                     description = stringResource(Res.string.ui_transport_filter_empty_desc),
+                    inline = true,
                 )
             } else {
                 activeFilteredDays.forEachIndexed { dayIndex, day ->
@@ -199,6 +205,7 @@ private fun TransportShuttlesTabContent(
                         }
                     }
                 }
+                Spacer(Modifier.height(76.dp))
             }
         }
     }

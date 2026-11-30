@@ -77,11 +77,7 @@ internal fun <T> UniContentHost(
 internal fun UniTabContentHost(
     selectedTab: Int,
     tabCount: Int,
-    @Suppress("UNUSED_PARAMETER")
-    onTabSelected: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
-    @Suppress("UNUSED_PARAMETER")
-    swipeEnabled: Boolean = false,
     label: String = "UniTabContentHost",
     content: @Composable (Int) -> Unit,
 ) {

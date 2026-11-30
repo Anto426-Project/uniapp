@@ -179,7 +179,6 @@ internal fun ProfessorExamDetailContent(
         UniTabContentHost(
             selectedTab = selectedTab,
             tabCount = tabs.size,
-            onTabSelected = onTabSelected,
             label = "ProfessorExamTabs",
         ) { tab ->
             Column(

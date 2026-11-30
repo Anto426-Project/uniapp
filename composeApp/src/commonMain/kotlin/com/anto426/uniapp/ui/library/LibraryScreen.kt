@@ -67,7 +67,6 @@ fun LibraryScreen(
         UniTabContentHost(
             selectedTab = uiState.selectedTab,
             tabCount = tabs.size,
-            onTabSelected = onTabSelected,
             label = "LibraryTabs",
         ) { tab ->
             when (tab) {

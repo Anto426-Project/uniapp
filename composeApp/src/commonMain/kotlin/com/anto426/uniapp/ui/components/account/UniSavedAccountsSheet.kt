@@ -30,7 +30,7 @@ import com.anto426.liquidmonet.components.buttons.button.LiquidButtonVariant
 import com.anto426.liquidmonet.components.buttons.iconbutton.LiquidIconButton
 import com.anto426.liquidmonet.components.buttons.iconbutton.LiquidIconButtonVariant
 import com.anto426.liquidmonet.components.display.divider.LiquidHorizontalDivider
-import com.anto426.liquidmonet.components.display.emptystate.LiquidEmptyState
+import com.anto426.uniapp.ui.components.state.UniExpressiveStatusState
 import com.anto426.liquidmonet.components.feedback.loading.LiquidLoading
 import com.anto426.liquidmonet.components.feedback.loading.LiquidLoadingSize
 import com.anto426.liquidmonet.components.feedback.sheet.LiquidSheet
@@ -77,11 +77,12 @@ internal fun UniSavedAccountsSheet(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (state.accounts.isEmpty()) {
-                    LiquidEmptyState(
+                    UniExpressiveStatusState(
                         title = stringResource(Res.string.ui_accounts_empty_title),
                         description = state.errorMessage ?: stringResource(Res.string.ui_accounts_empty_desc),
-                        actionButtonText = if (onAddAccount != null) addAccountLabel else null,
+                        actionLabel = if (onAddAccount != null) addAccountLabel else null,
                         onActionClick = onAddAccount,
+                        inline = true,
                     )
                 } else {
                     UniInsetGroup(animateEntrance = false) {

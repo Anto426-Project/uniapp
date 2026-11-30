@@ -1,16 +1,15 @@
 package com.anto426.uniapp.ui.components.items
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,10 +22,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.Locale
@@ -39,13 +38,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anto426.liquidmonet.components.cards.card.LiquidCard
 import com.anto426.liquidmonet.components.cards.statuscard.LiquidStatusType
+import com.anto426.liquidmonet.components.display.divider.LiquidHorizontalDivider
 import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.liquidmonet.theme.LiquidGlassTheme
 import com.anto426.uniapp.data.contract.NewsContentFormatter
 import com.anto426.uniapp.data.contract.NewsItem
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
-import io.ktor.http.Url
 import org.jetbrains.compose.resources.stringResource
 import uniapp.composeapp.generated.resources.*
 
@@ -76,7 +75,7 @@ internal fun resolveNewsCategoryVisuals(
     val sourceLabel = categoryLabel ?: category.trim().takeIf { value ->
         value.isNotBlank() && !value.all(Char::isDigit)
     }
-    val dateLabel = formatCompactNewsDate(publishedAt, includeTime = true)
+    val dateLabel = formatEditorialNewsDate(publishedAt)
         .ifBlank { stringResource(Res.string.ui_news_official_notice) }
 
     return when {
@@ -127,9 +126,13 @@ internal fun resolveNewsCategoryVisuals(
 }
 
 /**
- * Standardized editorial news card shared identically across both the Home carousel
- * (`homeCard = true`) and the News list (`homeCard = false`), matching `DocumentResultCard`:
- * 48×68dp date tile, capped category pill + tabular date, cleaned 2-line title, and uniform footer.
+ * Clean Apple News × Liquid Glass editorial card.
+ *
+ * - Hero variant (`homeCard = true` or `featured = true`): generous 24dp glass card with
+ *   subtle category capsule, single human-readable date, bold headline, optional 2-line excerpt,
+ *   and quiet editorial footer action.
+ * - List variant (`homeCard = false, featured = false`): streamlined 20dp glass card with
+ *   eyebrow dot + category, single date, crisp 2-line headline, optional excerpt, and chevron.
  */
 @Composable
 fun UniNewsCard(
@@ -149,140 +152,323 @@ fun UniNewsCard(
         categoryLabel = categoryLabel,
     )
     val displayTitle = remember(news.title) { NewsContentFormatter.formatTitle(news.title) }
-    val sourceHost = remember(news.sourceUrl) {
-        news.sourceUrl
-            ?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?.let { raw -> runCatching { Url(raw).host.removePrefix("www.") }.getOrNull() }
-            ?.takeIf { it.isNotBlank() }
+    val excerpt = remember(news.description, news.fullContent, displayTitle) {
+        extractNewsExcerpt(
+            rawDescription = news.description,
+            rawFullContent = news.fullContent,
+            displayTitle = displayTitle,
+        )
     }
-    val dateParts = remember(news.publishedAt) { parseNewsDateParts(news.publishedAt) }
-    val footerFallback = stringResource(Res.string.ui_news_official_notice)
-    val footerContext = remember(sourceHost, footerFallback) {
-        when {
-            sourceHost == null -> footerFallback
-            sourceHost.startsWith("apistrapi.", ignoreCase = true) ->
-                sourceHost.removePrefix("apistrapi.").ifBlank { footerFallback }
-            else -> sourceHost
-        }
+    val editorialDate = remember(news.publishedAt) {
+        formatEditorialNewsDate(news.publishedAt)
     }
-    val topMetaText = remember(news.publishedAt, homeCard, visuals.subtitle) {
-        val compact = formatCompactNewsDate(news.publishedAt, includeTime = !homeCard)
-        compact.ifBlank { visuals.subtitle }
-    }
+    val isHero = homeCard || featured
 
-    LiquidCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer(clip = false)
-            .semantics(mergeDescendants = true) {}
-            .then(if (fixedHeight != null) Modifier.height(fixedHeight) else Modifier),
-        shape = RoundedRectangle(22.dp),
-        contentPadding = PaddingValues(14.dp),
-        border = BorderStroke(1.dp, visuals.color.copy(alpha = 0.16f)),
-        onClick = onClick,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(13.dp),
+    if (isHero) {
+        LiquidCard(
+            modifier = modifier
+                .fillMaxWidth()
+                .graphicsLayer(clip = false)
+                .semantics(mergeDescendants = true) {},
+            shape = RoundedRectangle(24.dp),
+            contentPadding = PaddingValues(0.dp),
+            onClick = onClick,
+            clipContent = true,
         ) {
-            NewsDateTile(
-                dateParts = dateParts,
-                fallbackIcon = visuals.icon,
-                accentColor = visuals.color,
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                // 1. Standardized top metadata row: capped category pill + right-aligned tabular date
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(modifier = Modifier.weight(1f, fill = false)) {
-                        NewsCategoryPill(
-                            label = visuals.label,
-                            accentColor = visuals.color,
-                            icon = visuals.icon,
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Box(modifier = Modifier.weight(1f, fill = false)) {
+                            NewsCategoryPill(
+                                label = visuals.label,
+                                accentColor = visuals.color,
+                                icon = visuals.icon,
+                            )
+                        }
+                        if (editorialDate.isNotBlank()) {
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = editorialDate,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = 12.sp,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
-                    if (topMetaText.isNotBlank()) {
-                        Spacer(Modifier.width(8.dp))
+
+                    Text(
+                        text = displayTitle,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 18.sp,
+                            lineHeight = 23.sp,
+                            localeList = ItalianNewsLocaleList,
+                            lineBreak = LineBreak.Heading,
+                            hyphens = Hyphens.None,
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.35).sp,
+                        color = colorScheme.onSurface,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    if (excerpt != null) {
                         Text(
-                            text = topMetaText,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
-                                fontFeatureSettings = "tnum",
+                            text = excerpt,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 13.5.sp,
+                                lineHeight = 19.sp,
+                                localeList = ItalianNewsLocaleList,
                             ),
                             color = colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
 
-                // 2. Standardized 2-line cleaned title block for uniform height across Home & News
-                Text(
-                    text = displayTitle,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontSize = 15.sp,
-                        lineHeight = 20.sp,
-                        localeList = ItalianNewsLocaleList,
-                        lineBreak = LineBreak.Simple,
-                        hyphens = Hyphens.None,
-                    ),
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.2).sp,
-                    color = colorScheme.onSurface,
-                    minLines = 2,
-                    maxLines = if (featured && !homeCard) 3 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                LiquidHorizontalDivider(modifier = Modifier.padding(horizontal = 18.dp))
 
-                // 3. Always-present balanced 22dp source footer bar
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(22.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(visuals.color.copy(alpha = 0.85f)),
-                        )
-                        Text(
-                            text = footerContext,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                            fontWeight = FontWeight.Medium,
-                            color = colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-
-                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(Res.string.ui_news_read_more),
+                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = visuals.color,
+                    )
                     Icon(
                         imageVector = LiquidIcons.ChevronRight,
                         contentDescription = stringResource(Res.string.ui_details),
-                        tint = visuals.color.copy(alpha = 0.78f),
+                        tint = visuals.color,
                         modifier = Modifier.size(16.dp),
                     )
                 }
             }
         }
+    } else {
+        LiquidCard(
+            modifier = modifier
+                .fillMaxWidth()
+                .graphicsLayer(clip = false)
+                .semantics(mergeDescendants = true) {},
+            shape = RoundedRectangle(20.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            onClick = onClick,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f, fill = false),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(visuals.color),
+                        )
+                        Text(
+                            text = visuals.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = visuals.color,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (editorialDate.isNotBlank()) {
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = editorialDate,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.5.sp,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = displayTitle,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontSize = 15.5.sp,
+                                lineHeight = 20.5.sp,
+                                localeList = ItalianNewsLocaleList,
+                                lineBreak = LineBreak.Heading,
+                                hyphens = Hyphens.None,
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.2).sp,
+                            color = colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (excerpt != null) {
+                            Text(
+                                text = excerpt,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    localeList = ItalianNewsLocaleList,
+                                ),
+                                color = colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    Icon(
+                        imageVector = LiquidIcons.ChevronRight,
+                        contentDescription = stringResource(Res.string.ui_details),
+                        tint = colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Compact editorial row designed to sit inside a grouped `LiquidCard` (e.g. Home lower feed),
+ * giving a scannable overview of recent university notices without visual chrome bloat.
+ */
+@Composable
+fun UniNewsGroupedRow(
+    news: NewsItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val visuals = resolveNewsCategoryVisuals(
+        type = news.type,
+        category = news.category,
+        publishedAt = news.publishedAt,
+    )
+    val displayTitle = remember(news.title) { NewsContentFormatter.formatTitle(news.title) }
+    val editorialDate = remember(news.publishedAt) { formatEditorialNewsDate(news.publishedAt) }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 64.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 18.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(visuals.color),
+                )
+                Text(
+                    text = visuals.label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = visuals.color,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (editorialDate.isNotBlank()) {
+                    Text(
+                        text = "·",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    )
+                    Text(
+                        text = editorialDate,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.5.sp,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+
+            Text(
+                text = displayTitle,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 14.5.sp,
+                    lineHeight = 19.5.sp,
+                    localeList = ItalianNewsLocaleList,
+                    lineBreak = LineBreak.Heading,
+                    hyphens = Hyphens.None,
+                ),
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.15).sp,
+                color = colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Icon(
+            imageVector = LiquidIcons.ChevronRight,
+            contentDescription = stringResource(Res.string.ui_details),
+            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 
@@ -295,24 +481,24 @@ private fun NewsCategoryPill(
     Row(
         modifier = Modifier
             .clip(Capsule())
-            .background(accentColor.copy(alpha = 0.13f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .background(accentColor.copy(alpha = 0.14f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = accentColor,
-                modifier = Modifier.size(11.dp),
+                modifier = Modifier.size(12.dp),
             )
         }
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.5.sp,
-                lineHeight = 13.sp,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
                 fontWeight = FontWeight.SemiBold,
             ),
             color = accentColor,
@@ -322,99 +508,67 @@ private fun NewsCategoryPill(
     }
 }
 
-/**
- * Standardized 48×68dp editorial date tile matching `DocumentFormatTile` in `DocumentsScreen`.
- * Shows bold tabular day + Italian 3-letter month ribbon when parseable, or semantic icon fallback.
- */
-@Composable
-private fun NewsDateTile(
-    dateParts: NewsDateTileParts?,
-    fallbackIcon: ImageVector,
-    accentColor: Color,
-) {
-    val tileShape = remember { RoundedRectangle(14.dp) }
-    Column(
-        modifier = Modifier
-            .width(48.dp)
-            .height(68.dp)
-            .clip(tileShape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        accentColor.copy(alpha = 0.16f),
-                        accentColor.copy(alpha = 0.08f),
-                    ),
-                ),
-            )
-            .border(
-                width = 0.75.dp,
-                color = accentColor.copy(alpha = 0.24f),
-                shape = tileShape,
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (dateParts != null) {
-                Text(
-                    text = dateParts.day,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 20.sp,
-                        lineHeight = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.5).sp,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = accentColor,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            } else {
-                Icon(
-                    imageVector = fallbackIcon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(accentColor.copy(alpha = 0.17f))
-                .padding(vertical = 3.dp, horizontal = 2.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = dateParts?.monthShort ?: "NEWS",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.sp,
-                    lineHeight = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.5.sp,
-                    fontFeatureSettings = "tnum",
-                ),
-                color = accentColor,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-    }
-}
-
 private val isoDateTimeRegex =
     Regex("""^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s](\d{1,2}:\d{2})(?::\d{2})?)?.*$""")
 private val italianDateTimeRegex =
     Regex("""^(\d{1,2})/(\d{1,2})/(\d{4})(?:[\s•\-]+(\d{1,2}:\d{2}))?.*$""")
+private val excerptSpacesRegex = Regex("""\s+""")
 
 private val italianMonthShorts = arrayOf(
     "GEN", "FEB", "MAR", "APR", "MAG", "GIU",
     "LUG", "AGO", "SET", "OTT", "NOV", "DIC",
 )
+
+private val editorialMonthShorts = arrayOf(
+    "gen", "feb", "mar", "apr", "mag", "giu",
+    "lug", "ago", "set", "ott", "nov", "dic",
+)
+
+internal fun extractNewsExcerpt(
+    rawDescription: String,
+    rawFullContent: String,
+    displayTitle: String,
+): String? {
+    val candidate = rawDescription.ifBlank { rawFullContent }
+    if (candidate.isBlank()) return null
+    val plain = NewsContentFormatter.toPlainText(candidate)
+        .replace(excerptSpacesRegex, " ")
+        .trim()
+    if (plain.length < 18) return null
+    val normalizedTitle = displayTitle.trim().lowercase()
+    val normalizedPlain = plain.lowercase()
+    if (normalizedPlain == normalizedTitle) return null
+    val cleaned = if (normalizedTitle.length >= 10 && normalizedPlain.startsWith(normalizedTitle)) {
+        plain.drop(displayTitle.trim().length).trimStart(' ', '.', ':', '-', '–', '—', '•')
+    } else {
+        plain
+    }
+    return cleaned.takeIf { it.length >= 16 }
+}
+
+internal fun formatEditorialNewsDate(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.isBlank()) return ""
+    val isoMatch = isoDateTimeRegex.matchEntire(trimmed)
+    if (isoMatch != null) {
+        val year = isoMatch.groupValues[1]
+        val month = isoMatch.groupValues[2].toIntOrNull()
+        val day = isoMatch.groupValues[3].toIntOrNull()
+        if (day != null && day in 1..31 && month != null && month in 1..12) {
+            return "$day ${editorialMonthShorts[month - 1]} $year"
+        }
+    }
+    val itMatch = italianDateTimeRegex.matchEntire(trimmed)
+    if (itMatch != null) {
+        val day = itMatch.groupValues[1].toIntOrNull()
+        val month = itMatch.groupValues[2].toIntOrNull()
+        val year = itMatch.groupValues[3]
+        if (day != null && day in 1..31 && month != null && month in 1..12) {
+            return "$day ${editorialMonthShorts[month - 1]} $year"
+        }
+    }
+    return trimmed
+}
 
 internal fun parseNewsDateParts(raw: String): NewsDateTileParts? {
     val trimmed = raw.trim()

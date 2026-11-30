@@ -1,5 +1,7 @@
 package com.anto426.uniapp.ui.components.cards
 
+import com.anto426.uniapp.ui.theme.hsvToColor
+import com.anto426.uniapp.ui.theme.toHsv
 import uniapp.composeapp.generated.resources.*
 
 
@@ -71,61 +73,6 @@ data class UniHeroCardPalette(
  * CompositionLocal per la palette visiva della card hero.
  */
 val LocalUniHeroCardPalette = compositionLocalOf<UniHeroCardPalette?> { null }
-
-/**
- * Converte un [Color] nelle coordinate HSV (Hue 0..360, Saturation 0..1, Value 0..1).
- */
-internal fun Color.toHsv(): FloatArray {
-    val r = red
-    val g = green
-    val b = blue
-    val max = maxOf(r, g, b)
-    val min = minOf(r, g, b)
-    val delta = max - min
-
-    var h = 0f
-    if (delta > 0.0001f) {
-        h = when (max) {
-            r -> 60f * (((g - b) / delta) % 6f)
-            g -> 60f * (((b - r) / delta) + 2f)
-            else -> 60f * (((r - g) / delta) + 4f)
-        }
-        if (h < 0f) h += 360f
-    }
-
-    val s = if (max > 0.0001f) delta / max else 0f
-    val v = max
-    return floatArrayOf(h, s, v)
-}
-
-/**
- * Converte coordinate HSV in un [Color] Compose.
- */
-internal fun hsvToColor(hue: Float, saturation: Float, value: Float, alpha: Float = 1f): Color {
-    val h = ((hue % 360f) + 360f) % 360f
-    val s = saturation.coerceIn(0f, 1f)
-    val v = value.coerceIn(0f, 1f)
-
-    val c = v * s
-    val x = c * (1f - kotlin.math.abs((h / 60f) % 2f - 1f))
-    val m = v - c
-
-    val (r1, g1, b1) = when {
-        h < 60f -> Triple(c, x, 0f)
-        h < 120f -> Triple(x, c, 0f)
-        h < 180f -> Triple(0f, c, x)
-        h < 240f -> Triple(0f, x, c)
-        h < 300f -> Triple(x, 0f, c)
-        else -> Triple(c, 0f, x)
-    }
-
-    return Color(
-        red = (r1 + m).coerceIn(0f, 1f),
-        green = (g1 + m).coerceIn(0f, 1f),
-        blue = (b1 + m).coerceIn(0f, 1f),
-        alpha = alpha,
-    )
-}
 
 /**
  * Keeps each pigment's hue while limiting its perceived brightness so white copy remains legible

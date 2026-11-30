@@ -34,8 +34,8 @@ import com.anto426.uniapp.presentation.FeatureLoadState
 import com.anto426.uniapp.ui.components.display.UniCircularProgressRing
 import com.anto426.uniapp.ui.components.display.UniInsetGroup
 import com.anto426.uniapp.ui.components.display.UniInsetRow
-import com.anto426.uniapp.ui.components.items.DidacticItem
-import com.anto426.uniapp.ui.components.items.DidacticRow
+import com.anto426.uniapp.ui.components.display.UniBentoTile
+import com.anto426.uniapp.ui.components.display.UniBentoTileRow
 import com.anto426.uniapp.ui.components.layout.UniAnimatedEntrance
 import com.anto426.uniapp.ui.components.layout.UniScreenColumn
 import com.anto426.uniapp.ui.didactics.components.ProfessorDidacticsContent
@@ -207,7 +207,6 @@ fun DidacticsScreen(
                                 size = 76.dp,
                                 strokeWidth = 7.dp,
                                 primaryColor = colorScheme.primary,
-                                secondaryColor = colorScheme.tertiary,
                             )
                             Text(
                                 text = "${uiState.acquiredCfu} / $targetCfuLabel CFU",
@@ -313,45 +312,45 @@ fun DidacticsScreen(
                     subtitle = stringResource(Res.string.ui_didactics_section_exams_classroom_sub),
                 )
 
-                DidacticRow(
+                UniBentoTileRow(
                     item1 = {
-                        DidacticItem(
+                        UniBentoTile(
                             title = stringResource(Res.string.ui_didactics_exams_title),
                             subtitle = stringResource(Res.string.ui_didactics_exams_sub),
                             icon = LiquidIcons.Calendar,
                             badgeCount = uiState.openExamRounds.takeIf { it > 0 },
-                            iconColor = colorScheme.primary,
+                            iconTint = colorScheme.primary,
                             onClick = onOpenExams,
                         )
                     },
                     item2 = {
-                        DidacticItem(
+                        UniBentoTile(
                             title = stringResource(Res.string.ui_didactics_attendance_title),
                             subtitle = stringResource(Res.string.ui_didactics_attendance_sub),
                             icon = LiquidIcons.QrCode,
-                            iconColor = colorScheme.tertiary,
+                            iconTint = colorScheme.tertiary,
                             onClick = onOpenAttendance,
                         )
                     },
                 )
 
-                DidacticRow(
+                UniBentoTileRow(
                     item1 = {
-                        DidacticItem(
+                        UniBentoTile(
                             title = stringResource(Res.string.ui_didactics_questionnaires_title),
                             subtitle = stringResource(Res.string.ui_didactics_questionnaires_sub),
                             icon = LiquidIcons.Feedback,
                             badgeCount = uiState.pendingQuestionnaires.takeIf { it > 0 },
-                            iconColor = glassColors.warning,
+                            iconTint = glassColors.warning,
                             onClick = onOpenQuestionnaires,
                         )
                     },
                     item2 = {
-                        DidacticItem(
+                        UniBentoTile(
                             title = stringResource(Res.string.ui_didactics_badge_title),
                             subtitle = stringResource(Res.string.ui_didactics_badge_sub),
                             icon = LiquidIcons.Badge,
-                            iconColor = colorScheme.secondary,
+                            iconTint = colorScheme.secondary,
                             onClick = onOpenBadge,
                         )
                     },

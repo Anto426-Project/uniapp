@@ -201,7 +201,6 @@ internal fun GradesTargetTab(
                         size = 78.dp,
                         strokeWidth = 6.dp,
                         primaryColor = feasibilityColor,
-                        secondaryColor = colorScheme.primary,
                     )
                 }
 

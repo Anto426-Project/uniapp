@@ -495,7 +495,7 @@
     <string name="nav_route_transport_title">Shuttles</string>
     <string name="nav_route_transport_subtitle">Routes and timetables</string>
     <string name="nav_route_transport_booking_title">Seat reservation</string>
-    <string name="nav_route_transport_booking_subtitle">Select date and time</string>
+    <string name="nav_route_transport_booking_subtitle">Choose route, direction, and dates</string>
     <string name="nav_route_reservation_detail_default_title">Reservation</string>
     <string name="nav_route_reservation_detail_subtitle">Onboard seat info</string>
     <string name="nav_route_transcripts_title">Career</string>
@@ -1520,6 +1520,7 @@
     <string name="ui_document_viewer_untrusted_url">Untrusted document address.</string>
     <string name="ui_document_viewer_open_external">Open in browser</string>
     <string name="ui_document_viewer_page_counter">%1$d pages</string>
+    <string name="ui_document_viewer_page_single">1 page</string>
     <string name="ui_document_viewer_search_hint">Search in document...</string>
     <string name="ui_document_viewer_search_matches">%1$d matches</string>
     <string name="ui_document_viewer_search_empty">No matches found</string>
@@ -1607,4 +1608,9 @@
     <string name="ui_tax_tap_to_flip_back_hint">pagoPA notice • tap to flip</string>
     <string name="ui_contacts_filter_with_data">With details</string>
     <string name="ui_contacts_filter_without_data">No details (%1$d)</string>
+    <string name="ui_update_debug_section">Debug</string>
+    <string name="ui_update_debug_simulate_mandatory">Simulate mandatory update</string>
+    <string name="ui_update_debug_simulate_mandatory_desc">Show blocking flow in debug builds</string>
+    <string name="msg_notifications_register_failed">Unable to register this device for notifications.</string>
+    <string name="msg_update_confirm_open_failed">Unable to open the install confirmation: %1$s</string>
 </resources>

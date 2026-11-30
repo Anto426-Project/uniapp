@@ -38,7 +38,7 @@ import com.anto426.liquidmonet.components.buttons.button.LiquidButtonVariant
 import com.anto426.liquidmonet.components.cards.card.LiquidCard
 import com.anto426.liquidmonet.components.display.badge.LiquidBadge
 import com.anto426.liquidmonet.components.display.divider.LiquidHorizontalDivider
-import com.anto426.liquidmonet.components.display.emptystate.LiquidEmptyState
+import com.anto426.uniapp.ui.components.state.UniExpressiveStatusState
 import com.anto426.liquidmonet.components.display.iconcontainer.liquidIconContainer
 import com.anto426.liquidmonet.components.display.sectionheader.LiquidSectionHeader
 import com.anto426.liquidmonet.components.feedback.progressbar.LiquidLinearProgressIndicator
@@ -104,10 +104,11 @@ internal fun TransportSubscriptionsContent(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         if (!hasSubscriptions && !hasApplicationArea) {
-            LiquidEmptyState(
+            UniExpressiveStatusState(
                 title = stringResource(Res.string.ui_transport_subscriptions_empty),
                 description = stringResource(Res.string.ui_transport_subscriptions_empty_desc),
-                icon = LiquidIcons.Badge,
+                mainIcon = LiquidIcons.Badge,
+                inline = true,
             )
             return@Column
         }

@@ -153,7 +153,6 @@ fun TaxesScreen(
                         size = 76.dp,
                         strokeWidth = 7.dp,
                         primaryColor = statusColor,
-                        secondaryColor = statusColor.copy(alpha = 0.65f),
                     )
                 }
 

@@ -495,7 +495,7 @@
     <string name="nav_route_transport_title">Transport</string>
     <string name="nav_route_transport_subtitle">Busy i rozkłady jazdy</string>
     <string name="nav_route_transport_booking_title">Rezerwacja miejsca</string>
-    <string name="nav_route_transport_booking_subtitle">Wybierz datę i godzinę</string>
+    <string name="nav_route_transport_booking_subtitle">Wybierz trasę, kierunek i daty</string>
     <string name="nav_route_reservation_detail_default_title">Rezerwacja</string>
     <string name="nav_route_reservation_detail_subtitle">Informacje o miejscu na pokładzie</string>
     <string name="nav_route_transcripts_title">Tok studiów</string>
@@ -1511,6 +1511,7 @@
     <string name="ui_document_viewer_untrusted_url">Untrusted document address.</string>
     <string name="ui_document_viewer_open_external">Open in browser</string>
     <string name="ui_document_viewer_page_counter">%1$d pages</string>
+    <string name="ui_document_viewer_page_single">1 strona</string>
     <string name="ui_document_viewer_search_hint">Szukaj w dokumencie...</string>
     <string name="ui_document_viewer_search_matches">%1$d wyników</string>
     <string name="ui_document_viewer_search_empty">Brak wyników</string>

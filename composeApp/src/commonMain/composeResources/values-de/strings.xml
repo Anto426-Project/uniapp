@@ -495,7 +495,7 @@
     <string name="nav_route_transport_title">Shuttles</string>
     <string name="nav_route_transport_subtitle">Buslinien und Fahrpläne</string>
     <string name="nav_route_transport_booking_title">Sitzplatzreservierung</string>
-    <string name="nav_route_transport_booking_subtitle">Datum und Uhrzeit wählen</string>
+    <string name="nav_route_transport_booking_subtitle">Strecke, Richtung und Daten wählen</string>
     <string name="nav_route_reservation_detail_default_title">Reservierung</string>
     <string name="nav_route_reservation_detail_subtitle">Sitzplatzinformationen an Bord</string>
     <string name="nav_route_transcripts_title">Studienlaufbahn</string>
@@ -1511,6 +1511,7 @@
     <string name="ui_document_viewer_untrusted_url">Untrusted document address.</string>
     <string name="ui_document_viewer_open_external">Open in browser</string>
     <string name="ui_document_viewer_page_counter">%1$d pages</string>
+    <string name="ui_document_viewer_page_single">1 Seite</string>
     <string name="ui_document_viewer_search_hint">Im Dokument suchen...</string>
     <string name="ui_document_viewer_search_matches">%1$d Treffer</string>
     <string name="ui_document_viewer_search_empty">Keine Treffer gefunden</string>

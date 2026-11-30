@@ -65,7 +65,6 @@ fun ExamsScreen(
             UniTabContentHost(
                 selectedTab = uiState.selectedTab,
                 tabCount = studentTabs.size,
-                onTabSelected = if (showTabs) onTabSelected else null,
                 label = "ExamsScreenTabs",
             ) { tab ->
                 StudentExamsTabContent(

@@ -114,7 +114,7 @@ fun NewsScreen(
                         news = news,
                         onClick = { onNewsSelected(news) },
                         homeCard = false,
-                        featured = false,
+                        featured = index == 0 && trimmedQuery.isBlank(),
                     )
                 }
             }

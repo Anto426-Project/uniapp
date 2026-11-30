@@ -495,7 +495,7 @@
     <string name="nav_route_transport_title">Trasporti</string>
     <string name="nav_route_transport_subtitle">Navette e orari</string>
     <string name="nav_route_transport_booking_title">Prenotazione posto</string>
-    <string name="nav_route_transport_booking_subtitle">Seleziona data e ora</string>
+    <string name="nav_route_transport_booking_subtitle">Scegli tratta, direzione e date</string>
     <string name="nav_route_reservation_detail_default_title">Prenotazione</string>
     <string name="nav_route_reservation_detail_subtitle">Info posto a bordo</string>
     <string name="nav_route_transcripts_title">Carriera</string>
@@ -1520,6 +1520,7 @@
     <string name="ui_document_viewer_untrusted_url">Indirizzo del documento non attendibile.</string>
     <string name="ui_document_viewer_open_external">Apri nel browser</string>
     <string name="ui_document_viewer_page_counter">%1$d pagine</string>
+    <string name="ui_document_viewer_page_single">1 pagina</string>
     <string name="ui_document_viewer_search_hint">Cerca nel documento...</string>
     <string name="ui_document_viewer_search_matches">%1$d risultati</string>
     <string name="ui_document_viewer_search_empty">Nessun risultato trovato</string>
@@ -1607,4 +1608,9 @@
     <string name="ui_tax_tap_to_flip_back_hint">Avviso pagoPA • tocca per girare</string>
     <string name="ui_contacts_filter_with_data">Con dati</string>
     <string name="ui_contacts_filter_without_data">Senza dati (%1$d)</string>
+    <string name="ui_update_debug_section">Debug</string>
+    <string name="ui_update_debug_simulate_mandatory">Simula aggiornamento obbligatorio</string>
+    <string name="ui_update_debug_simulate_mandatory_desc">Mostra il flusso bloccante in build debug</string>
+    <string name="msg_notifications_register_failed">Impossibile registrare il dispositivo per le notifiche.</string>
+    <string name="msg_update_confirm_open_failed">Impossibile aprire la conferma di installazione: %1$s</string>
 </resources>

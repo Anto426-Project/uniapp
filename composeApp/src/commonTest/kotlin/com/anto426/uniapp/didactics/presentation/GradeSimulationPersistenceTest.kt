@@ -110,7 +110,7 @@ class GradeSimulationPersistenceTest {
     private fun kotlinx.coroutines.test.TestScope.model(
         repository: GradeSimulationRepository,
         scope: LocalDataScope = owner,
-    ) = GradesViewModel(source.asUniRepository(backgroundScope, simulations = repository), repository, scope, AppToastSink.None)
+    ) = GradesViewModel(source.asUniRepository(backgroundScope), repository, scope, AppToastSink.None)
 
     private suspend fun GradesViewModel.awaitContent(): GradesUiState =
         uiState.first { it.loadState == FeatureLoadState.Content }

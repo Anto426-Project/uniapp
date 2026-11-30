@@ -16,17 +16,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -62,13 +57,12 @@ import com.anto426.uniapp.ui.components.account.UniAccountAvatar
 import com.anto426.uniapp.ui.components.account.accountDisplayIdentity
 import com.anto426.uniapp.ui.components.account.formatSmartDisplayName
 import com.anto426.uniapp.ui.components.items.UniNewsCard
+import com.anto426.uniapp.ui.components.items.UniNewsGroupedRow
 import com.anto426.uniapp.ui.components.layout.UniContentHost
 import com.anto426.uniapp.ui.components.state.UniExpressiveStatusState
 import com.anto426.uniapp.ui.motion.UniMotion
 import com.kyant.shapes.RoundedRectangle
-import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 import uniapp.composeapp.generated.resources.*
 
@@ -426,29 +420,12 @@ private fun SummaryInlineStat(
     label: String,
     accentColor: Color,
     modifier: Modifier = Modifier,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Black,
-            color = accentColor,
-            maxLines = 1,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
+) = com.anto426.uniapp.ui.components.display.UniInlineStat(
+    value = value,
+    label = label,
+    accentColor = accentColor,
+    modifier = modifier,
+)
 
 /**
  * Sezione 2 — Due widget compatti stile Apple Casa senza IntrinsicSize costosi.
@@ -898,9 +875,9 @@ private fun QuickAccessBentoTile(
 }
 
 /**
- * Sezione 5 — "Notizie >" in stile Apple News / App Store:
- * intestazione cliccabile (>= 48dp), badge contatore discreto e pager edge-to-edge
- * con scala/opacità 1:1 reattiva al dito (Apple §2 Direct Manipulation).
+ * Sezione 5 — "Notizie" in stile Apple News:
+ * intestazione simmetrica ad Accesso rapido ("Notizie" + pulsante Tonal "Tutte"),
+ * card editoriale Hero per la notizia più recente e gruppo compatto delle 3 successive.
  */
 @Composable
 fun HomeNewsSection(
@@ -911,110 +888,89 @@ fun HomeNewsSection(
     onSelectNews: (Int) -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val safeActiveIndex = activeNewsIndex.coerceIn(0, homeNews.lastIndex.coerceAtLeast(0))
+    val horizontalPadding = 16.dp
+    val featuredNews = homeNews.firstOrNull()
+    val recentSecondary = remember(homeNews) { homeNews.drop(1).take(3) }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer(clip = false),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 48.dp)
-                .clickable(role = Role.Button, onClick = onOpenNews)
-                .semantics(mergeDescendants = true) {}
-                .padding(horizontal = 16.dp),
+                .defaultMinSize(minHeight = 44.dp)
+                .padding(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.nav_route_news_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp,
-                    color = colorScheme.onSurface,
-                )
-                Icon(
-                    imageVector = LiquidIcons.ChevronRight,
-                    contentDescription = stringResource(Res.string.ui_home_news_all),
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            Text(
+                text = stringResource(Res.string.nav_route_news_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
+                color = colorScheme.onSurface,
+            )
 
-            if (homeNews.size > 1) {
-                LiquidBadge(
-                    text = "${safeActiveIndex + 1} / ${homeNews.size}",
-                    containerColor = colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    contentColor = colorScheme.onSurfaceVariant,
-                )
-            }
+            LiquidButton(
+                text = stringResource(Res.string.ui_news_all),
+                onClick = onOpenNews,
+                trailingIcon = {
+                    Icon(
+                        imageVector = LiquidIcons.ChevronRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                    )
+                },
+                variant = LiquidButtonVariant.Tonal,
+                size = LiquidButtonSize.Small,
+            )
         }
 
-        if (homeNews.isEmpty()) {
-            UniExpressiveStatusState(
-                title = stringResource(Res.string.ui_news_empty_title),
-                description = stringResource(Res.string.ui_news_empty_desc),
-                inline = true,
-                mainIcon = LiquidIcons.Notifications,
-            )
-        } else {
-            val pagerState = rememberPagerState(
-                initialPage = safeActiveIndex,
-                pageCount = { homeNews.size },
-            )
-
-            LaunchedEffect(safeActiveIndex, homeNews.size) {
-                if (pagerState.currentPage != safeActiveIndex && !pagerState.isScrollInProgress) {
-                    pagerState.animateScrollToPage(safeActiveIndex)
-                }
+        if (featuredNews == null) {
+            Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                UniExpressiveStatusState(
+                    title = stringResource(Res.string.ui_news_empty_title),
+                    description = stringResource(Res.string.ui_news_empty_desc),
+                    inline = true,
+                    mainIcon = LiquidIcons.Notifications,
+                )
             }
+        } else {
+            UniNewsCard(
+                news = featuredNews,
+                onClick = { onShowNews(featuredNews) },
+                homeCard = true,
+                featured = true,
+                modifier = Modifier.padding(horizontal = horizontalPadding),
+            )
 
-            LaunchedEffect(pagerState) {
-                snapshotFlow { pagerState.settledPage }
-                    .distinctUntilChanged()
-                    .collect { page ->
-                        if (page != safeActiveIndex) {
-                            onSelectNews(page)
+            if (recentSecondary.isNotEmpty()) {
+                LiquidCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPadding)
+                        .graphicsLayer(clip = false),
+                    shape = RoundedRectangle(22.dp),
+                    contentPadding = PaddingValues(0.dp),
+                    clipContent = true,
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        recentSecondary.forEachIndexed { idx, item ->
+                            UniNewsGroupedRow(
+                                news = item,
+                                onClick = { onShowNews(item) },
+                            )
+                            if (idx < recentSecondary.lastIndex) {
+                                LiquidHorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 18.dp),
+                                )
+                            }
                         }
                     }
-            }
-
-            HorizontalPager(
-                state = pagerState,
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = if (homeNews.size > 1) 42.dp else 16.dp,
-                ),
-                pageSpacing = 12.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer(clip = false),
-            ) { page ->
-                val newsItem = homeNews[page]
-                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
-                    .absoluteValue
-                    .coerceIn(0f, 1f)
-                val scale = 1f - (pageOffset * 0.035f)
-                val cardAlpha = 1f - (pageOffset * 0.14f)
-
-                UniNewsCard(
-                    news = newsItem,
-                    onClick = { onShowNews(newsItem) },
-                    homeCard = true,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = cardAlpha
-                        clip = false
-                    },
-                )
+                }
             }
         }
     }

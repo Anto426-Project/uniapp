@@ -36,7 +36,6 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 val LocalUniScreenPadding = compositionLocalOf { PaddingValues(0.dp) }
-val LocalNavigationBarVisible = compositionLocalOf { true }
 
 /**
  * Expands a horizontal child past the parent's horizontal content padding so scrollable chips

@@ -91,37 +91,14 @@ internal fun GradesMetricTile(
     modifier: Modifier = Modifier,
     unit: String? = null,
     prominent: Boolean = false,
-) {
-    val typography = MaterialTheme.typography
-    val scheme = MaterialTheme.colorScheme
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = label,
-            style = typography.labelSmall,
-            color = scheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = buildAnnotatedString {
-                append(value)
-                if (unit != null && value != "—") {
-                    withStyle(SpanStyle(fontSize = typography.labelMedium.fontSize, color = scheme.onSurfaceVariant)) {
-                        append(" $unit")
-                    }
-                }
-            },
-            style = (if (prominent) typography.headlineMedium else typography.titleMedium).copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.3).sp,
-                fontFeatureSettings = "tnum",
-            ),
-            color = valueColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
+) = com.anto426.uniapp.ui.components.display.UniMetricTile(
+    label = label,
+    value = value,
+    valueColor = valueColor,
+    modifier = modifier,
+    unit = unit,
+    prominent = prominent,
+)
 
 @Composable
 internal fun GradesCompactStat(

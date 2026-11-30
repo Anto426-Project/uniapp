@@ -27,8 +27,6 @@ fun TranscriptsContent(
     uiState: TranscriptsUiState,
     onYearSelected: (Int) -> Unit,
     onExamClick: (ExamRecord) -> Unit = {},
-    @Suppress("UNUSED_PARAMETER")
-    onOpenGrades: () -> Unit = {},
 ) {
     val years = uiState.availableYears
 

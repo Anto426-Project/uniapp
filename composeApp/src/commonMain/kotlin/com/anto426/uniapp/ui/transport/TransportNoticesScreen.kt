@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anto426.liquidmonet.components.cards.card.LiquidCard
 import com.anto426.liquidmonet.components.display.badge.LiquidBadge
-import com.anto426.liquidmonet.components.display.emptystate.LiquidEmptyState
+import com.anto426.uniapp.ui.components.state.UniExpressiveStatusState
 import com.anto426.liquidmonet.components.display.iconcontainer.liquidIconContainer
 import com.anto426.liquidmonet.components.display.sectionheader.LiquidSectionHeader
 import com.anto426.liquidmonet.icons.LiquidIcons
@@ -54,10 +54,11 @@ internal fun TransportNoticesContent(
     onOpenNoticeUrl: (url: String, title: String) -> Unit,
 ) {
     if (uiState.notices.isEmpty()) {
-        LiquidEmptyState(
+        UniExpressiveStatusState(
             title = stringResource(Res.string.ui_transport_notices_empty),
             description = stringResource(Res.string.ui_transport_notices_empty_desc),
-            icon = LiquidIcons.Notifications,
+            mainIcon = LiquidIcons.Notifications,
+            inline = true,
         )
         return
     }

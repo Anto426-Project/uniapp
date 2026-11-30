@@ -370,7 +370,7 @@ internal class GradesViewModel(
     private var simulationWriteRevision = 0L
     val uiState: StateFlow<GradesUiState> = mutableUiState.asStateFlow()
 
-    private val repository = dataSource.asUniRepository(viewModelScope, simulations = simulationRepository)
+    private val repository = dataSource.asUniRepository(viewModelScope)
     private val sharedData = repository.engine
     private val dataRequests = listOf(UniDatasets.Career, UniDatasets.StudyPlan, UniDatasets.Exams)
     private val dataObservation = sharedData.observeIn(viewModelScope, dataRequests, subscriptions = mutableUiState.subscriptionCount) { snapshot ->

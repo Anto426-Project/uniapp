@@ -88,7 +88,6 @@ internal fun AttendanceSummaryHeroCard(
                     size = 76.dp,
                     strokeWidth = 7.dp,
                     primaryColor = accentColor,
-                    secondaryColor = colorScheme.tertiary,
                 )
             }
 

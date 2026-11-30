@@ -39,6 +39,8 @@ import com.anto426.uniapp.ui.components.items.resolveNewsCategoryVisuals
 import com.anto426.uniapp.ui.components.layout.UniAnimatedEntrance
 import com.anto426.uniapp.ui.components.layout.UniScreenColumn
 import com.anto426.uniapp.ui.document.components.RichMarkdownDocument
+import com.anto426.uniapp.ui.document.isTrustedInAppDocumentUrl
+import com.anto426.uniapp.ui.document.viewer.hasSupportedDocumentExtension
 import com.anto426.uniapp.ui.services.resolveDocumentFormatTag
 import com.anto426.uniapp.ui.share.rememberTextSharer
 import com.anto426.uniapp.data.contract.NewsContentFormatter
@@ -47,6 +49,7 @@ import com.kyant.shapes.RoundedRectangle
 import io.ktor.http.Url
 import org.jetbrains.compose.resources.stringResource
 import uniapp.composeapp.generated.resources.Res
+import uniapp.composeapp.generated.resources.ui_documents_open
 import uniapp.composeapp.generated.resources.ui_news_attachment_document
 
 @Composable
@@ -61,11 +64,14 @@ internal fun NewsDetailScreen(
     sourceUrl: String? = null,
     type: LiquidStatusType = LiquidStatusType.Info,
     onOpenSource: ((String) -> Unit)? = null,
+    onOpenDocument: ((url: String, title: String) -> Unit)? = null,
     newsDetailActionHost: NewsDetailActionHost? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val cleanNewsTitle = remember(title) { NewsContentFormatter.formatTitle(title) }
 
     val attachmentFallbackLabel = stringResource(Res.string.ui_news_attachment_document)
+    val openDocumentSubtitle = stringResource(Res.string.ui_documents_open)
     val formatted = remember(title, description, fullContent, sourceUrl, attachmentFallbackLabel) {
         NewsContentFormatter.formatArticle(
             title = title,
@@ -83,11 +89,31 @@ internal fun NewsDetailScreen(
         publishedAt = publishedAt,
     )
 
+    val openLink: ((url: String, preferredTitle: String?) -> Unit)? = remember(
+        onOpenDocument,
+        onOpenSource,
+        cleanNewsTitle,
+    ) {
+        if (onOpenDocument == null && onOpenSource == null) {
+            null
+        } else {
+            { targetUrl, preferredTitle ->
+                if (onOpenDocument != null && shouldOpenNewsUrlInDocumentViewer(targetUrl)) {
+                    val resolvedTitle = preferredTitle?.trim()?.takeIf(String::isNotBlank)
+                        ?: cleanNewsTitle
+                    onOpenDocument(targetUrl, resolvedTitle)
+                } else {
+                    onOpenSource?.invoke(targetUrl)
+                }
+            }
+        }
+    }
+
     val shareText = rememberTextSharer()
-    val onShare = remember(title, description, originalUrl, shareText) {
+    val onShare = remember(cleanNewsTitle, description, originalUrl, shareText) {
         {
             val payload = buildString {
-                if (title.isNotBlank()) append(NewsContentFormatter.formatTitle(title)).append("\n\n")
+                if (cleanNewsTitle.isNotBlank()) append(cleanNewsTitle).append("\n\n")
                 if (description.isNotBlank()) append(description.trim()).append("\n\n")
                 if (!originalUrl.isNullOrBlank()) append(originalUrl)
             }.trim()
@@ -95,11 +121,12 @@ internal fun NewsDetailScreen(
         }
     }
 
-    val currentOnOpenSource = onOpenSource
-    val onOpenOriginal = remember(originalUrl, currentOnOpenSource) {
-        if (originalUrl != null && currentOnOpenSource != null) {
-            { currentOnOpenSource(originalUrl) }
-        } else null
+    val onOpenOriginal = remember(originalUrl, openLink, cleanNewsTitle) {
+        if (originalUrl != null && openLink != null) {
+            { openLink(originalUrl, cleanNewsTitle) }
+        } else {
+            null
+        }
     }
 
     DisposableEffect(newsDetailActionHost, onOpenOriginal, onShare) {
@@ -177,6 +204,7 @@ internal fun NewsDetailScreen(
                     RichMarkdownDocument(
                         markdown = bodyMarkdown,
                         localeList = ItalianNewsLocaleList,
+                        onLinkClick = openLink,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp),
@@ -185,7 +213,7 @@ internal fun NewsDetailScreen(
             }
 
             // 3. Allegati / documenti estratti
-            if (formatted.attachments.isNotEmpty() && onOpenSource != null) {
+            if (formatted.attachments.isNotEmpty() && openLink != null) {
                 Spacer(Modifier.height(2.dp))
                 LiquidHorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.25f))
                 UniAnimatedEntrance(order = 2) {
@@ -194,12 +222,16 @@ internal fun NewsDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         formatted.attachments.forEach { attachment ->
+                            val opensInDocumentEngine = remember(attachment.url, onOpenDocument) {
+                                onOpenDocument != null && shouldOpenNewsUrlInDocumentViewer(attachment.url)
+                            }
                             val host = remember(attachment.url) {
                                 runCatching { Url(attachment.url).host.removePrefix("www.") }.getOrNull().orEmpty()
                             }
                             val formatTag = remember(attachment.url) {
                                 resolveDocumentFormatTag(null, attachment.url)
                             }
+                            val secondaryText = if (opensInDocumentEngine) openDocumentSubtitle else host
                             LiquidCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -207,7 +239,7 @@ internal fun NewsDetailScreen(
                                 shape = RoundedRectangle(18.dp),
                                 contentPadding = PaddingValues(horizontal = 13.dp, vertical = 11.dp),
                                 border = BorderStroke(1.dp, visuals.color.copy(alpha = 0.16f)),
-                                onClick = { onOpenSource(attachment.url) },
+                                onClick = { openLink(attachment.url, attachment.label) },
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -254,9 +286,9 @@ internal fun NewsDetailScreen(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        if (host.isNotBlank()) {
+                                        if (secondaryText.isNotBlank()) {
                                             Text(
-                                                text = host,
+                                                text = secondaryText,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
@@ -278,6 +310,25 @@ internal fun NewsDetailScreen(
             }
         }
     }
+}
+
+private val nonViewerAssetExtensions = setOf(
+    "zip", "rar", "7z", "tar", "gz",
+    "jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "avif",
+    "mp4", "mov", "webm", "mp3", "wav",
+)
+
+/**
+ * Routes UniMol documents (PDF, DOCX/DOC, ODT, RTF, MD, TXT, or Strapi `/uploads/` assets)
+ * directly to the in-app `doc-engine` [AppRoute.DocumentViewer] instead of the external browser.
+ */
+internal fun shouldOpenNewsUrlInDocumentViewer(rawUrl: String): Boolean {
+    if (!isTrustedInAppDocumentUrl(rawUrl)) return false
+    val cleanPath = rawUrl.trim().substringBefore('?').substringBefore('#')
+    val ext = cleanPath.substringAfterLast('.', missingDelimiterValue = "").lowercase()
+    if (ext in nonViewerAssetExtensions) return false
+    if (hasSupportedDocumentExtension(cleanPath)) return true
+    return cleanPath.lowercase().contains("/uploads/")
 }
 
 internal fun formatNewsBody(

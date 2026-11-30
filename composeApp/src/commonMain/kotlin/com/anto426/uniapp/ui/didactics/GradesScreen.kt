@@ -77,8 +77,6 @@ fun GradesScreen(
         UniTabContentHost(
             selectedTab = activeTabIndex,
             tabCount = tabs.size,
-            onTabSelected = onTabSelected,
-            swipeEnabled = false,
             label = "GradesTabs",
         ) { tab ->
             when (tab) {
