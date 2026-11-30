@@ -111,7 +111,7 @@ internal fun AndroidDocumentPageItem(
     val latestOnLinkTap = rememberUpdatedState(onLinkTap)
     val latestOnLongPress = rememberUpdatedState(onLongPressAt)
 
-    val pageShape = remember { RoundedRectangle(8.dp) }
+    val pageShape = remember { RoundedRectangle(12.dp) }
     val painter = remember(bitmap) {
         bitmap?.let { BitmapPainter(image = it, filterQuality = FilterQuality.Medium) }
     }
@@ -121,7 +121,7 @@ internal fun AndroidDocumentPageItem(
             .fillMaxWidth()
             .aspectRatio(effectiveAspect)
             .shadow(
-                elevation = 1.5.dp,
+                elevation = 4.dp,
                 shape = pageShape,
                 clip = false,
             )

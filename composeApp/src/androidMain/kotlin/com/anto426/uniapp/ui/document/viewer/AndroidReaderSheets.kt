@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -58,8 +59,9 @@ import com.anto426.docengine.PageAnnotation
 import com.anto426.docengine.PageInfo
 import com.anto426.docengine.ReadingTheme
 import com.anto426.docengine.SearchHit
+import com.anto426.liquidmonet.components.buttons.iconbutton.LiquidIconButton
+import com.anto426.liquidmonet.components.buttons.iconbutton.LiquidIconButtonVariant
 import com.anto426.liquidmonet.components.cards.card.LiquidCard
-import com.anto426.liquidmonet.components.cards.card.LiquidCardDefaults
 import com.anto426.liquidmonet.components.display.badge.LiquidBadge
 import com.anto426.liquidmonet.components.display.divider.LiquidHorizontalDivider
 import com.anto426.liquidmonet.components.display.iconcontainer.liquidIconContainer
@@ -73,23 +75,37 @@ import com.anto426.liquidmonet.components.selection.segmentedcontrol.LiquidSegme
 import com.anto426.liquidmonet.components.selection.segmentedcontrol.LiquidSegmentedControl
 import com.anto426.liquidmonet.components.selection.segmentedcontrol.LiquidSegmentedControlSize
 import com.anto426.liquidmonet.glass.LiquidGlassBackdropPolicy
-import com.anto426.liquidmonet.glass.emptyLiquidGlassBackdrop
+import com.anto426.liquidmonet.glass.LiquidGlassLegibility
 import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.uniapp.ui.components.layout.UniHorizontalChipRow
 import com.anto426.uniapp.ui.components.state.UniExpressiveStatusState
 import com.anto426.uniapp.ui.document.CachedDocumentEntry
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
+import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 import uniapp.composeapp.generated.resources.*
 
+@Composable
+private fun rememberReaderSheetBackdrop(): Backdrop {
+    val colorScheme = MaterialTheme.colorScheme
+    val base = colorScheme.surfaceContainerLow
+    val accentTint = colorScheme.primary.copy(alpha = 0.06f)
+    return rememberCanvasBackdrop {
+        drawRect(base)
+        drawRect(accentTint)
+    }
+}
+
 /**
  * Clean Pages / Outline / Notes browser sheet.
- * Shows the LiquidTabBar only when Outline or Notes actually exist in the document.
+ * Uses the app scene backdrop (`SceneFirst` + `Standard` legibility) so sheets and inner controls
+ * maintain crisp contrast over bright white PDF pages.
  */
 @Composable
 internal fun DocumentNavigatorSheet(
-    backdropState: Backdrop?,
     entry: CachedDocumentEntry,
     pages: List<PageInfo>,
     outline: List<FlatOutlineNode>,
@@ -132,9 +148,23 @@ internal fun DocumentNavigatorSheet(
         if (tabSegments.size > 1) Res.string.ui_document_viewer_navigator_title
         else Res.string.ui_document_viewer_pages_grid,
     )
-    val sheetSubtitle = stringResource(Res.string.ui_document_viewer_page_counter, pages.size)
+    val sheetSubtitle = if (pages.size == 1) {
+        stringResource(Res.string.ui_document_viewer_page_single)
+    } else {
+        stringResource(Res.string.ui_document_viewer_page_counter, pages.size)
+    }
 
-    val sheetContent: @Composable () -> Unit = {
+    val sheetColorScheme = MaterialTheme.colorScheme
+    val sheetBackdrop = rememberReaderSheetBackdrop()
+    LiquidSheet(
+        onDismissRequest = onDismiss,
+        title = sheetTitle,
+        subtitle = sheetSubtitle,
+        backdrop = sheetBackdrop,
+        backdropPolicy = LiquidGlassBackdropPolicy.ExplicitFirst,
+        legibility = LiquidGlassLegibility.Standard,
+        containerColor = sheetColorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -186,19 +216,6 @@ internal fun DocumentNavigatorSheet(
             }
         }
     }
-
-    LiquidSheet(
-        onDismissRequest = onDismiss,
-        title = sheetTitle,
-        subtitle = sheetSubtitle,
-        backdrop = backdropState ?: emptyLiquidGlassBackdrop(),
-        backdropPolicy = if (backdropState != null) {
-            LiquidGlassBackdropPolicy.ExplicitFirst
-        } else {
-            LiquidGlassBackdropPolicy.SceneFirst
-        },
-        content = sheetContent,
-    )
 }
 
 @Composable
@@ -212,8 +229,12 @@ private fun PagesThumbnailGrid(
     val colorScheme = MaterialTheme.colorScheme
     val cardShape = remember { RoundedRectangle(14.dp) }
     val thumbShape = remember { RoundedRectangle(10.dp) }
+    val gridState = rememberLazyGridState(
+        initialFirstVisibleItemIndex = currentPage.coerceIn(0, pages.lastIndex.coerceAtLeast(0)),
+    )
 
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Adaptive(minSize = 96.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -394,21 +415,24 @@ private fun AnnotationsList(
 }
 
 /**
- * Reading & Quick Actions sheet built 100% with native LiquidCard surfaces:
- * - 4 interactive LiquidCard theme tiles (Original, Sepia, Dark, Contrast)
- * - 2 interactive LiquidCard reading mode tiles (Continuous / Single page)
- * - Grouped LiquidCard actions (Rotate 90°, Copy page text, Open in browser)
- * - Quiet 1-line document summary footer
+ * Reading & Quick Actions sheet:
+ * - 4 interactive theme tiles (Original, Sepia, Dark, Contrast)
+ * - High-contrast Reading Mode segmented control (Continuous / Single page)
+ * - 1-handed Zoom stepper (- / 100% / +)
+ * - Grouped actions (Rotate 90° with degree badge, Copy page text, Open in browser)
+ * - Clean singular/plural document summary footer
  */
 @Composable
 internal fun DocumentSettingsSheet(
-    backdropState: Backdrop?,
     metadata: DocumentMetadata,
     readingTheme: ReadingTheme,
     viewMode: ReaderViewMode,
     rotationDegrees: Int,
+    zoomScale: Float,
     onSelectTheme: (ReadingTheme) -> Unit,
     onSelectViewMode: (ReaderViewMode) -> Unit,
+    onStepZoom: (Float) -> Unit,
+    onResetZoom: () -> Unit,
     onRotate90: () -> Unit,
     onCopyPageText: () -> Unit,
     onOpenExternally: () -> Unit,
@@ -417,6 +441,7 @@ internal fun DocumentSettingsSheet(
     val colorScheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val groupShape = remember { RoundedRectangle(22.dp) }
+    val zoomPillShape = remember { Capsule() }
 
     val themeChoices = listOf(
         Triple(ReadingTheme.ORIGINAL, stringResource(Res.string.ui_document_viewer_theme_original), Color(0xFFFAFAFC) to Color(0xFF1E222B)),
@@ -425,17 +450,34 @@ internal fun DocumentSettingsSheet(
         Triple(ReadingTheme.HIGH_CONTRAST_DARK, stringResource(Res.string.ui_document_viewer_theme_contrast), Color(0xFF000000) to Color(0xFFFFFFFF)),
     )
 
+    val pageCountLabel = if (metadata.pageCount == 1) {
+        stringResource(Res.string.ui_document_viewer_page_single)
+    } else {
+        stringResource(Res.string.ui_document_viewer_page_counter, metadata.pageCount)
+    }
     val summaryLine = buildList {
         add(metadata.sourceFormat.name)
-        add(stringResource(Res.string.ui_document_viewer_page_counter, metadata.pageCount))
+        add(pageCountLabel)
         if (metadata.fileSizeBytes > 0) {
             add(formatDocumentFileSize(metadata.fileSizeBytes))
         }
         metadata.author?.trim()?.takeIf(String::isNotBlank)?.let(::add)
     }.joinToString(" · ")
 
-    val settingsTitle = stringResource(Res.string.ui_document_viewer_appearance_title)
-    val settingsContent: @Composable () -> Unit = {
+    val zoomPercent = "${(zoomScale * 100f).roundToInt()}%"
+    val canZoomOut = zoomScale > DOCUMENT_MIN_ZOOM + 0.05f
+    val canZoomIn = zoomScale < DOCUMENT_MAX_ZOOM - 0.05f
+    val normalizedRotation = ((rotationDegrees % 360) + 360) % 360
+
+    val sheetBackdrop = rememberReaderSheetBackdrop()
+    LiquidSheet(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.ui_document_viewer_appearance_title),
+        backdrop = sheetBackdrop,
+        backdropPolicy = LiquidGlassBackdropPolicy.ExplicitFirst,
+        legibility = LiquidGlassLegibility.Standard,
+        containerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -443,7 +485,7 @@ internal fun DocumentSettingsSheet(
                 .padding(top = 6.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // 1. Reading Theme LiquidCards (Originale, Seppia, Scuro, Contrasto)
+            // 1. Reading Theme Tiles (Originale, Seppia, Scuro, Contrasto)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -466,10 +508,14 @@ internal fun DocumentSettingsSheet(
             }
 
             // 2. Reading Mode Segmented Control (Continuo / Pagina singola)
-            val viewModeSegments = listOf(
-                LiquidSegment(label = stringResource(Res.string.ui_document_viewer_mode_continuous)),
-                LiquidSegment(label = stringResource(Res.string.ui_document_viewer_mode_single_page)),
-            )
+            val continuousLabel = stringResource(Res.string.ui_document_viewer_mode_continuous)
+            val singlePageLabel = stringResource(Res.string.ui_document_viewer_mode_single_page)
+            val viewModeSegments = remember(continuousLabel, singlePageLabel) {
+                listOf(
+                    LiquidSegment(label = continuousLabel),
+                    LiquidSegment(label = singlePageLabel),
+                )
+            }
             LiquidSegmentedControl(
                 segments = viewModeSegments,
                 selectedIndex = if (viewMode == ReaderViewMode.CONTINUOUS) 0 else 1,
@@ -480,7 +526,92 @@ internal fun DocumentSettingsSheet(
                 size = LiquidSegmentedControlSize.Medium,
             )
 
-            // 3. Grouped LiquidCard Actions
+            // 3. Compact 1-Handed Zoom Control
+            LiquidCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer(clip = false),
+                shape = groupShape,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = LiquidIcons.Search,
+                            contentDescription = null,
+                            tint = colorScheme.primary,
+                            modifier = Modifier.liquidIconContainer(
+                                containerSize = 34.dp,
+                                iconSize = 18.dp,
+                                containerColor = colorScheme.primary.copy(alpha = 0.16f),
+                                shape = RoundedRectangle(10.dp),
+                            ),
+                        )
+                        Text(
+                            text = stringResource(Res.string.ui_document_viewer_zoom_label),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface,
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        LiquidIconButton(
+                            icon = LiquidIcons.Remove,
+                            onClick = { onStepZoom(-0.5f) },
+                            enabled = canZoomOut,
+                            size = 36.dp,
+                            iconSize = 18.dp,
+                            variant = LiquidIconButtonVariant.Standard,
+                            contentDescription = stringResource(Res.string.ui_document_viewer_reset_zoom),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(zoomPillShape)
+                                .background(
+                                    if (canZoomOut) colorScheme.primary.copy(alpha = 0.16f)
+                                    else colorScheme.onSurface.copy(alpha = 0.06f),
+                                )
+                                .liquidClickable(
+                                    shape = zoomPillShape,
+                                    role = Role.Button,
+                                    enabled = canZoomOut,
+                                    onClick = onResetZoom,
+                                )
+                                .padding(horizontal = 11.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                text = zoomPercent,
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (canZoomOut) colorScheme.primary else colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                        LiquidIconButton(
+                            icon = LiquidIcons.Add,
+                            onClick = { onStepZoom(+0.5f) },
+                            enabled = canZoomIn,
+                            size = 36.dp,
+                            iconSize = 18.dp,
+                            variant = LiquidIconButtonVariant.Standard,
+                            contentDescription = stringResource(Res.string.ui_document_viewer_zoom_label),
+                        )
+                    }
+                }
+            }
+
+            // 4. Grouped Actions Card
             LiquidCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -491,15 +622,15 @@ internal fun DocumentSettingsSheet(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SheetActionRow(
                         title = stringResource(Res.string.ui_document_viewer_rotate),
-                        subtitle = "${((rotationDegrees % 360) + 360) % 360}°",
                         icon = LiquidIcons.Refresh,
                         iconTint = colorScheme.primary,
+                        trailingBadge = "$normalizedRotation°",
                         onClick = onRotate90,
                         showDivider = true,
                     )
                     SheetActionRow(
                         title = stringResource(Res.string.ui_document_viewer_copy_page_text),
-                        icon = LiquidIcons.Assignment,
+                        icon = LiquidIcons.Copy,
                         iconTint = colorScheme.secondary,
                         onClick = {
                             onCopyPageText()
@@ -520,7 +651,7 @@ internal fun DocumentSettingsSheet(
                 }
             }
 
-            // 4. Compact 1-line document metadata footer
+            // 5. Compact 1-line document metadata footer
             Text(
                 text = summaryLine,
                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
@@ -534,18 +665,6 @@ internal fun DocumentSettingsSheet(
             )
         }
     }
-
-    LiquidSheet(
-        onDismissRequest = onDismiss,
-        title = settingsTitle,
-        backdrop = backdropState ?: emptyLiquidGlassBackdrop(),
-        backdropPolicy = if (backdropState != null) {
-            LiquidGlassBackdropPolicy.ExplicitFirst
-        } else {
-            LiquidGlassBackdropPolicy.SceneFirst
-        },
-        content = settingsContent,
-    )
 }
 
 @Composable
@@ -693,7 +812,7 @@ private fun SheetActionRow(
         if (showDivider) {
             LiquidHorizontalDivider(
                 modifier = Modifier.padding(start = 60.dp, end = 14.dp),
-                color = colorScheme.outlineVariant.copy(alpha = 0.30f),
+                color = colorScheme.onSurface.copy(alpha = 0.08f),
             )
         }
     }
@@ -704,7 +823,6 @@ private fun SheetActionRow(
  */
 @Composable
 internal fun DocumentSearchResultsSheet(
-    backdropState: Backdrop?,
     query: String,
     hits: List<SearchHit>,
     activeHitIndex: Int,
@@ -718,9 +836,16 @@ internal fun DocumentSearchResultsSheet(
     val colorScheme = MaterialTheme.colorScheme
     val rowShape = remember { RoundedRectangle(14.dp) }
 
-    val resultsTitle = stringResource(Res.string.ui_document_viewer_search_all_results)
-    val resultsSubtitle = stringResource(Res.string.ui_document_viewer_search_matches, hits.size)
-    val resultsContent: @Composable () -> Unit = {
+    val sheetBackdrop = rememberReaderSheetBackdrop()
+    LiquidSheet(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.ui_document_viewer_search_all_results),
+        subtitle = stringResource(Res.string.ui_document_viewer_search_matches, hits.size),
+        backdrop = sheetBackdrop,
+        backdropPolicy = LiquidGlassBackdropPolicy.ExplicitFirst,
+        legibility = LiquidGlassLegibility.Standard,
+        containerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -806,17 +931,4 @@ internal fun DocumentSearchResultsSheet(
             }
         }
     }
-
-    LiquidSheet(
-        onDismissRequest = onDismiss,
-        title = resultsTitle,
-        subtitle = resultsSubtitle,
-        backdrop = backdropState ?: emptyLiquidGlassBackdrop(),
-        backdropPolicy = if (backdropState != null) {
-            LiquidGlassBackdropPolicy.ExplicitFirst
-        } else {
-            LiquidGlassBackdropPolicy.SceneFirst
-        },
-        content = resultsContent,
-    )
 }

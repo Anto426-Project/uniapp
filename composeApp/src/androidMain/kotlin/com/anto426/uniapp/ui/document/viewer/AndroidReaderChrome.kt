@@ -1,5 +1,11 @@
 package com.anto426.uniapp.ui.document.viewer
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -28,10 +33,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -61,13 +66,15 @@ import uniapp.composeapp.generated.resources.*
 
 /**
  * Apple QuickLook-inspired unified compact top bar:
- * Single translucent LiquidGlass bar with Back, Document Title, and 3 immediate 1-tap actions
- * (Search, Appearance/More, Share PDF). In search mode, the exact same bar morphs in-place
- * into an inline search field with match counter and prev/next controls.
+ * Single translucent LiquidGlass capsule with Back, Document Title + live metadata subtitle,
+ * and 3 intuitive 1-tap actions (Search, Share PDF, Options).
+ * Uses [AnimatedVisibility] so hidden chrome never intercepts touch events over the PDF.
  */
 @Composable
 internal fun ReaderTopChrome(
     title: String,
+    subtitle: String?,
+    visible: Boolean,
     backdropState: Backdrop?,
     isSearchActive: Boolean,
     searchQuery: String,
@@ -75,7 +82,6 @@ internal fun ReaderTopChrome(
     hitCount: Int,
     activeHitIndex: Int,
     isSharingPdf: Boolean,
-    chromeVisibility: State<Float>,
     onBack: () -> Unit,
     onToggleSearch: (Boolean) -> Unit,
     onSearchQueryChange: (String) -> Unit,
@@ -86,40 +92,30 @@ internal fun ReaderTopChrome(
     onSharePdf: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                val v = chromeVisibility.value
-                alpha = v
-                translationY = (1f - v) * (-24.dp.toPx())
-            },
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + slideInVertically { -it / 2 },
+        exit = fadeOut() + slideOutVertically { -it / 2 },
+        modifier = modifier.fillMaxWidth(),
     ) {
         if (!isSearchActive) {
             DocumentViewerFloatingHeader(
                 title = title,
+                subtitle = subtitle,
                 onBack = onBack,
                 backdropState = backdropState,
                 trailingActions = {
                     LiquidIconButton(
                         icon = LiquidIcons.Search,
                         onClick = { onToggleSearch(true) },
-                        size = 42.dp,
+                        size = 40.dp,
                         iconSize = 19.dp,
                         variant = LiquidIconButtonVariant.Ghost,
                         contentDescription = stringResource(Res.string.ui_document_viewer_search_word),
                     )
-                    LiquidIconButton(
-                        icon = LiquidIcons.Palette,
-                        onClick = onOpenSettings,
-                        size = 42.dp,
-                        iconSize = 19.dp,
-                        variant = LiquidIconButtonVariant.Ghost,
-                        contentDescription = stringResource(Res.string.ui_document_viewer_appearance_title),
-                    )
                     if (isSharingPdf) {
                         Box(
-                            modifier = Modifier.size(42.dp),
+                            modifier = Modifier.size(40.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             LiquidLoading(
@@ -131,12 +127,20 @@ internal fun ReaderTopChrome(
                         LiquidIconButton(
                             icon = LiquidIcons.Share,
                             onClick = onSharePdf,
-                            size = 42.dp,
+                            size = 40.dp,
                             iconSize = 19.dp,
                             variant = LiquidIconButtonVariant.Ghost,
                             contentDescription = stringResource(Res.string.ui_document_viewer_share_pdf),
                         )
                     }
+                    LiquidIconButton(
+                        icon = LiquidIcons.MoreVert,
+                        onClick = onOpenSettings,
+                        size = 40.dp,
+                        iconSize = 19.dp,
+                        variant = LiquidIconButtonVariant.Ghost,
+                        contentDescription = stringResource(Res.string.ui_document_viewer_appearance_title),
+                    )
                 },
             )
         } else {
@@ -193,6 +197,7 @@ private fun InlineSearchFloatingBar(
             } else {
                 LiquidGlassBackdropPolicy.SceneFirst
             },
+            containerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.84f),
             shape = barShape,
         ) {
             Row(
@@ -205,7 +210,7 @@ private fun InlineSearchFloatingBar(
                 Icon(
                     imageVector = LiquidIcons.Search,
                     contentDescription = null,
-                    tint = colorScheme.onSurfaceVariant,
+                    tint = colorScheme.primary,
                     modifier = Modifier.size(18.dp),
                 )
 
@@ -249,22 +254,28 @@ private fun InlineSearchFloatingBar(
                     }
 
                     query.isNotBlank() && hitCount > 0 -> {
-                        Text(
-                            text = "${activeHitIndex + 1}/$hitCount",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.primary,
+                        Box(
                             modifier = Modifier
+                                .clip(barShape)
+                                .background(colorScheme.primary.copy(alpha = 0.16f))
                                 .liquidClickable(
                                     shape = barShape,
                                     role = Role.Button,
                                     onClick = onOpenResults,
                                 )
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                        )
+                                .padding(horizontal = 9.dp, vertical = 5.dp),
+                        ) {
+                            Text(
+                                text = "${activeHitIndex + 1}/$hitCount",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.primary,
+                                maxLines = 1,
+                            )
+                        }
                     }
 
-                    query.isNotBlank() -> {
+                    query.trim().length >= 2 -> {
                         Text(
                             text = "0",
                             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
@@ -278,7 +289,7 @@ private fun InlineSearchFloatingBar(
                     LiquidIconButton(
                         icon = LiquidIcons.KeyboardArrowUp,
                         onClick = onPrevHit,
-                        size = 38.dp,
+                        size = 36.dp,
                         iconSize = 18.dp,
                         variant = LiquidIconButtonVariant.Ghost,
                         contentDescription = stringResource(Res.string.ui_document_viewer_search_all_results),
@@ -286,7 +297,7 @@ private fun InlineSearchFloatingBar(
                     LiquidIconButton(
                         icon = LiquidIcons.KeyboardArrowDown,
                         onClick = onNextHit,
-                        size = 38.dp,
+                        size = 36.dp,
                         iconSize = 18.dp,
                         variant = LiquidIconButtonVariant.Ghost,
                         contentDescription = stringResource(Res.string.ui_document_viewer_search_all_results),
@@ -296,7 +307,7 @@ private fun InlineSearchFloatingBar(
                 LiquidIconButton(
                     icon = LiquidIcons.Close,
                     onClick = onClose,
-                    size = 42.dp,
+                    size = 40.dp,
                     iconSize = 19.dp,
                     variant = LiquidIconButtonVariant.Ghost,
                     contentDescription = stringResource(Res.string.ui_search_close),
@@ -308,18 +319,18 @@ private fun InlineSearchFloatingBar(
 
 /**
  * Minimal Apple QuickLook floating bottom pill:
- * - No bulky dock or permanent slider clutter.
- * - Shows a compact floating LiquidGlass capsule with page position (`3 / 14`):
- *   tap to open the Pages/Outline browser, or drag horizontally across the pill to scrub pages 1:1.
- * - When zoomed > 1.05x, places a tiny companion zoom reset pill right beside it.
+ * - Shows a compact floating LiquidGlass capsule with page position (`3 / 14`) on multi-page docs:
+ *   tap to open the Pages/Outline/Notes navigator, or drag horizontally across the pill to scrub pages.
+ * - When zoomed >= 112%, places a companion zoom reset pill right beside it.
+ * - Uses [AnimatedVisibility] so hidden pills never steal touches.
  */
 @Composable
 internal fun ReaderQuickLookBottomPill(
+    visible: Boolean,
     backdropState: Backdrop?,
     currentPage: Int,
     pageCount: Int,
     zoomScale: Float,
-    chromeVisibility: State<Float>,
     onScrubPage: (Int) -> Unit,
     onOpenNavigator: () -> Unit,
     onResetZoom: () -> Unit,
@@ -333,124 +344,133 @@ internal fun ReaderQuickLookBottomPill(
     } else {
         LiquidGlassBackdropPolicy.SceneFirst
     }
-    val isZoomed = zoomScale > 1.05f
+    val isZoomed = zoomScale >= DOCUMENT_ZOOM_SNAP_THRESHOLD
+    val hasContent = pageCount > 1 || isZoomed
     val latestCurrentPage = rememberUpdatedState(currentPage)
     val latestOnScrubPage = rememberUpdatedState(onScrubPage)
     var dragCarryPx by remember { mutableFloatStateOf(0f) }
 
-    if (pageCount <= 1 && !isZoomed) return
-
-    Row(
-        modifier = modifier
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-            .graphicsLayer {
-                val v = chromeVisibility.value
-                alpha = v
-                translationY = (1f - v) * 20.dp.toPx()
-            },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    AnimatedVisibility(
+        visible = visible && hasContent,
+        enter = fadeIn() + slideInVertically { it / 2 },
+        exit = fadeOut() + slideOutVertically { it / 2 },
+        modifier = modifier,
     ) {
-        if (pageCount > 1) {
-            val pageCounterDesc = stringResource(
-                Res.string.ui_document_viewer_page_of,
-                currentPage + 1,
-                pageCount,
-            )
-            LiquidGlass(
-                modifier = Modifier
-                    .liquidClickable(
-                        shape = capsuleShape,
-                        role = Role.Button,
-                        onClick = onOpenNavigator,
-                    )
-                    .pointerInput(pageCount) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { dragCarryPx = 0f },
-                            onDragEnd = { dragCarryPx = 0f },
-                            onDragCancel = { dragCarryPx = 0f },
-                        ) { change, dragAmount ->
-                            change.consume()
-                            dragCarryPx += dragAmount
-                            val stepPx = 22.dp.toPx()
-                            val deltaPages = (dragCarryPx / stepPx).toInt()
-                            if (deltaPages != 0) {
-                                dragCarryPx -= deltaPages * stepPx
-                                val next = (latestCurrentPage.value + deltaPages)
-                                    .coerceIn(0, pageCount - 1)
-                                if (next != latestCurrentPage.value) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    latestOnScrubPage.value(next)
+        Row(
+            modifier = Modifier
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (pageCount > 1) {
+                val pageCounterDesc = stringResource(
+                    Res.string.ui_document_viewer_page_of,
+                    currentPage + 1,
+                    pageCount,
+                )
+                LiquidGlass(
+                    modifier = Modifier
+                        .liquidClickable(
+                            shape = capsuleShape,
+                            role = Role.Button,
+                            onClick = onOpenNavigator,
+                        )
+                        .pointerInput(pageCount) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { dragCarryPx = 0f },
+                                onDragEnd = { dragCarryPx = 0f },
+                                onDragCancel = { dragCarryPx = 0f },
+                            ) { change, dragAmount ->
+                                change.consume()
+                                dragCarryPx += dragAmount
+                                val stepPx = 22.dp.toPx()
+                                val deltaPages = (dragCarryPx / stepPx).toInt()
+                                if (deltaPages != 0) {
+                                    dragCarryPx -= deltaPages * stepPx
+                                    val next = (latestCurrentPage.value + deltaPages)
+                                        .coerceIn(0, pageCount - 1)
+                                    if (next != latestCurrentPage.value) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        latestOnScrubPage.value(next)
+                                    }
                                 }
                             }
                         }
-                    }
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = pageCounterDesc
-                    },
-                backdrop = backdropState ?: emptyBackdrop(),
-                backdropPolicy = backdropPolicy,
-                shape = capsuleShape,
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = pageCounterDesc
+                        },
+                    backdrop = backdropState ?: emptyBackdrop(),
+                    backdropPolicy = backdropPolicy,
+                    containerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    shape = capsuleShape,
                 ) {
-                    Icon(
-                        imageVector = LiquidIcons.MenuBook,
-                        contentDescription = null,
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Text(
-                        text = "${currentPage + 1} / $pageCount",
-                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface,
-                        maxLines = 1,
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Icon(
+                            imageVector = LiquidIcons.MenuBook,
+                            contentDescription = null,
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = "${currentPage + 1} / $pageCount",
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                        Icon(
+                            imageVector = LiquidIcons.KeyboardArrowUp,
+                            contentDescription = null,
+                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
                 }
             }
-        }
 
-        if (isZoomed) {
-            val zoomPercent = "${(zoomScale * 100f).roundToInt()}%"
-            val resetDesc = stringResource(Res.string.ui_document_viewer_reset_zoom)
-            LiquidGlass(
-                modifier = Modifier
-                    .liquidClickable(
-                        shape = capsuleShape,
-                        role = Role.Button,
-                        onClick = onResetZoom,
-                    )
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = "$zoomPercent · $resetDesc"
-                    },
-                backdrop = backdropState ?: emptyBackdrop(),
-                backdropPolicy = backdropPolicy,
-                shape = capsuleShape,
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+            if (isZoomed) {
+                val zoomPercent = "${(zoomScale * 100f).roundToInt()}%"
+                val resetDesc = stringResource(Res.string.ui_document_viewer_reset_zoom)
+                LiquidGlass(
+                    modifier = Modifier
+                        .liquidClickable(
+                            shape = capsuleShape,
+                            role = Role.Button,
+                            onClick = onResetZoom,
+                        )
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = "$zoomPercent · $resetDesc"
+                        },
+                    backdrop = backdropState ?: emptyBackdrop(),
+                    backdropPolicy = backdropPolicy,
+                    containerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    shape = capsuleShape,
                 ) {
-                    Text(
-                        text = zoomPercent,
-                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.primary,
-                        maxLines = 1,
-                    )
-                    Icon(
-                        imageVector = LiquidIcons.Close,
-                        contentDescription = null,
-                        tint = colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(13.dp),
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Text(
+                            text = zoomPercent,
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.primary,
+                            maxLines = 1,
+                        )
+                        Icon(
+                            imageVector = LiquidIcons.Close,
+                            contentDescription = null,
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
                 }
             }
         }

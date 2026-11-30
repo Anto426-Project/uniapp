@@ -168,6 +168,7 @@ fun RichMarkdownDocument(
     modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.primary,
     localeList: LocaleList? = null,
+    onLinkClick: ((url: String, label: String?) -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val glassColors = LiquidGlassTheme.colors
@@ -193,7 +194,7 @@ fun RichMarkdownDocument(
                         else -> Triple(14.5.sp, 20.sp, accentColor)
                     }
                     Text(
-                        text = parseInlineMarkdown(block.text, linkColor),
+                        text = parseInlineMarkdown(block.text, linkColor, onLinkClick),
                         style = titleMediumStyle,
                         fontWeight = FontWeight.Bold,
                         color = color,
@@ -244,7 +245,7 @@ fun RichMarkdownDocument(
                                 )
                             }
                             Text(
-                                text = parseInlineMarkdown(block.text, linkColor),
+                                text = parseInlineMarkdown(block.text, linkColor, onLinkClick),
                                 style = bodyMediumStyle,
                                 fontSize = 14.sp,
                                 lineHeight = 21.sp,
@@ -271,7 +272,7 @@ fun RichMarkdownDocument(
                             fontSize = 15.sp,
                         )
                         Text(
-                            text = parseInlineMarkdown(block.text, linkColor),
+                            text = parseInlineMarkdown(block.text, linkColor, onLinkClick),
                             style = bodyMediumStyle,
                             fontSize = 14.5.sp,
                             lineHeight = 22.sp,
@@ -296,7 +297,7 @@ fun RichMarkdownDocument(
                             modifier = Modifier.padding(top = 3.dp).size(16.dp),
                         )
                         Text(
-                            text = parseInlineMarkdown(block.text, linkColor),
+                            text = parseInlineMarkdown(block.text, linkColor, onLinkClick),
                             style = bodyMediumStyle,
                             fontSize = 14.5.sp,
                             lineHeight = 22.sp,
@@ -351,7 +352,7 @@ fun RichMarkdownDocument(
                         ) {
                             block.headers.forEach { header ->
                                 Text(
-                                    text = parseInlineMarkdown(header, linkColor),
+                                    text = parseInlineMarkdown(header, linkColor, onLinkClick),
                                     style = labelMediumStyle,
                                     fontWeight = FontWeight.Bold,
                                     color = colorScheme.onSurface,
@@ -369,7 +370,7 @@ fun RichMarkdownDocument(
                             ) {
                                 block.headers.indices.forEach { idx ->
                                     Text(
-                                        text = parseInlineMarkdown(row.getOrElse(idx) { "" }, linkColor),
+                                        text = parseInlineMarkdown(row.getOrElse(idx) { "" }, linkColor, onLinkClick),
                                         style = bodySmallStyle,
                                         color = colorScheme.onSurface.copy(alpha = 0.88f),
                                         modifier = Modifier.weight(1f),
@@ -382,7 +383,7 @@ fun RichMarkdownDocument(
 
                 is MarkdownBlock.Paragraph -> {
                     Text(
-                        text = parseInlineMarkdown(block.text, linkColor),
+                        text = parseInlineMarkdown(block.text, linkColor, onLinkClick),
                         style = bodyMediumStyle,
                         fontSize = 14.5.sp,
                         lineHeight = 22.sp,
@@ -398,7 +399,11 @@ private val inlineTokenRegex = Regex(
     """(\[(?<label>[^\]]+)\]\((?<url>(?:https?://|mailto:)[^\s)]+)\))|(<(?<autoUrl>(?:https?://|mailto:)[^\s>]+)>)|(\*\*(?<bold>[^*]+)\*\*)|(__(?<ubold>[^_]+)__)|(`(?<code>[^`]+)`)|(~~(?<strike>[^~]+)~~)|(\*(?<italic>[^*]+)\*)|((?<![A-Za-z0-9])_(?<uitalic>[^_\n]+)_(?![A-Za-z0-9]))|(?<rawUrl>https?://[^\s<>"{}|\\^`]+[^\s<>"{}|\\^`.,;:!?)\]])""",
 )
 
-fun parseInlineMarkdown(text: String, linkColor: Color): AnnotatedString {
+fun parseInlineMarkdown(
+    text: String,
+    linkColor: Color,
+    onLinkClick: ((url: String, label: String?) -> Unit)? = null,
+): AnnotatedString {
     return buildAnnotatedString {
         var currentIndex = 0
         inlineTokenRegex.findAll(text).forEach { matchResult ->
@@ -430,6 +435,9 @@ fun parseInlineMarkdown(text: String, linkColor: Color): AnnotatedString {
                                     fontWeight = if (extraBold) FontWeight.Bold else FontWeight.SemiBold,
                                 ),
                             ),
+                            linkInteractionListener = onLinkClick?.let { handler ->
+                                { handler(linkUrl, cleanLabel) }
+                            },
                         ),
                     ) {
                         append(cleanLabel)
@@ -447,6 +455,9 @@ fun parseInlineMarkdown(text: String, linkColor: Color): AnnotatedString {
                                     textDecoration = TextDecoration.Underline,
                                 ),
                             ),
+                            linkInteractionListener = onLinkClick?.let { handler ->
+                                { handler(targetUrl, null) }
+                            },
                         ),
                     ) {
                         append(targetUrl)
@@ -455,19 +466,19 @@ fun parseInlineMarkdown(text: String, linkColor: Color): AnnotatedString {
 
                 boldText != null -> {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                        append(parseInlineMarkdown(boldText, linkColor))
+                        append(parseInlineMarkdown(boldText, linkColor, onLinkClick))
                     }
                 }
 
                 italicText != null -> {
                     withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
-                        append(parseInlineMarkdown(italicText, linkColor))
+                        append(parseInlineMarkdown(italicText, linkColor, onLinkClick))
                     }
                 }
 
                 strikeText != null -> {
                     withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) {
-                        append(parseInlineMarkdown(strikeText, linkColor))
+                        append(parseInlineMarkdown(strikeText, linkColor, onLinkClick))
                     }
                 }
 

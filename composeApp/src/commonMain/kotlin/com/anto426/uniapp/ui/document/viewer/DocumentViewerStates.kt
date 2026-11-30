@@ -43,16 +43,13 @@ import com.anto426.liquidmonet.components.buttons.iconbutton.LiquidIconButton
 import com.anto426.liquidmonet.components.buttons.iconbutton.LiquidIconButtonVariant
 import com.anto426.liquidmonet.components.cards.card.LiquidCard
 import com.anto426.liquidmonet.components.display.iconcontainer.liquidIconContainer
-import com.anto426.liquidmonet.components.feedback.loading.LiquidLoading
-import com.anto426.liquidmonet.components.feedback.loading.LiquidLoadingSize
-import com.anto426.liquidmonet.components.feedback.loading.LiquidLoadingStyle
-import com.anto426.liquidmonet.components.feedback.progressbar.LiquidLinearProgressIndicator
 import com.anto426.liquidmonet.components.inputs.textfield.LiquidTextField
 import com.anto426.liquidmonet.components.inputs.textfield.LiquidTextFieldType
 import com.anto426.liquidmonet.glass.LiquidGlass
 import com.anto426.liquidmonet.glass.LiquidGlassBackdropPolicy
 import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.uniapp.ui.components.display.UniBlockDefaults
+import com.anto426.uniapp.ui.components.state.AppLoadingState
 import com.anto426.uniapp.ui.components.state.UniExpressiveStatusState
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.emptyBackdrop
@@ -96,6 +93,7 @@ internal fun DocumentViewerFloatingHeader(
             } else {
                 LiquidGlassBackdropPolicy.SceneFirst
             },
+            containerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.80f),
             shape = barShape,
         ) {
             Row(
@@ -162,7 +160,7 @@ internal fun DocumentViewerFloatingHeader(
 }
 
 /**
- * Calm Liquid Monet loading state while downloading and opening a document.
+ * Calm loading state delegating directly to the app-wide [AppLoadingState].
  */
 @Composable
 internal fun DocumentViewerLoadingView(
@@ -171,69 +169,18 @@ internal fun DocumentViewerLoadingView(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val cardShape = remember { RoundedRectangle(UniBlockDefaults.HeroCornerRadius) }
-
     Box(modifier = modifier.fillMaxSize()) {
+        AppLoadingState(
+            message = stringResource(Res.string.ui_document_viewer_loading),
+            subtitle = title.takeIf(String::isNotBlank),
+            progress = progress,
+        )
+
         DocumentViewerFloatingHeader(
             title = title,
             onBack = onBack,
             modifier = Modifier.align(Alignment.TopCenter),
         )
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            LiquidCard(
-                modifier = Modifier
-                    .widthIn(max = 360.dp)
-                    .fillMaxWidth(),
-                shape = cardShape,
-                contentPadding = PaddingValues(24.dp),
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    LiquidLoading(
-                        style = LiquidLoadingStyle.Dots,
-                        size = LiquidLoadingSize.Large,
-                    )
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.ui_document_viewer_loading),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                        )
-                        if (title.isNotBlank()) {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    if (progress != null) {
-                        LiquidLinearProgressIndicator(
-                            progress = progress.coerceIn(0f, 1f),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 

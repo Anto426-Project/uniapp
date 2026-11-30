@@ -23,6 +23,14 @@ class DocumentsFormattingTest {
             "Calendario accademico 2025/2026",
             formatDocumentTitle("calendario accademico 2025/2026"),
         )
+        assertEquals(
+            "DR Approvazione Graduatoria Traineeship 2026",
+            formatDocumentTitle("DR ApprovazioneGraduatoriaTraineeship2026.pdf"),
+        )
+        assertEquals(
+            "Modulo Accettazione Rinuncia Traineeship 2026 2027",
+            formatDocumentTitle("Modulo Accettazione Rinuncia Traineeship2026 2027"),
+        )
     }
 
     @Test

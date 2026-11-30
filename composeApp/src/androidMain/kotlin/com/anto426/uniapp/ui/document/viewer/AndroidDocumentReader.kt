@@ -3,6 +3,7 @@ package com.anto426.uniapp.ui.document.viewer
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -28,12 +29,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -47,12 +44,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.anto426.docengine.PageAnnotation
 import com.anto426.docengine.PageInfo
 import com.anto426.docengine.PageLink
-import com.anto426.docengine.ReadingTheme
-import com.anto426.docengine.SearchHit
-import com.anto426.docengine.TextSelection
 import com.anto426.liquidmonet.glass.liquidGlassBackdropSource
 import com.anto426.liquidmonet.glass.rememberLiquidGlassBackdrop
 import com.anto426.liquidmonet.glass.runtime.LocalLiquidGlassPerformance
@@ -110,35 +103,13 @@ internal fun AndroidDocumentReader(
         }
     }
     val flatOutline = remember(metadata.outline) { flattenOutline(metadata.outline) }
+    val state = rememberAndroidDocumentReaderState(entry)
 
-    var readingTheme by remember(entry) { mutableStateOf(entry.lastReadingTheme) }
-    var viewMode by remember(entry) { mutableStateOf(entry.lastViewMode) }
-    var rotationDegrees by remember(entry) { mutableIntStateOf(entry.lastRotationDegrees) }
-    var chromeVisible by remember { mutableStateOf(true) }
-    var activeSheet by remember { mutableStateOf(DocumentViewerSheet.NONE) }
-    var isSharingPdf by remember { mutableStateOf(false) }
-
-    // Search state with generation guard to drop stale background matches
-    var isSearchActive by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var searchCaseSensitive by remember { mutableStateOf(false) }
-    var searchWholeWords by remember { mutableStateOf(false) }
-    var isSearching by remember { mutableStateOf(false) }
-    var searchHits by remember { mutableStateOf<List<SearchHit>>(emptyList()) }
-    var activeHitIndex by remember { mutableIntStateOf(0) }
-    var searchGeneration by remember { mutableIntStateOf(0) }
-
-    // Lazy-loaded annotations for Navigator
-    var annotations by remember(entry) { mutableStateOf<List<PageAnnotation>>(emptyList()) }
     LaunchedEffect(entry) {
         if (metadata.annotationCount > 0) {
-            annotations = entry.loadAllAnnotations()
+            state.annotations = entry.loadAllAnnotations()
         }
     }
-
-    // Active word/line text selection
-    var activeSelection by remember { mutableStateOf<TextSelection?>(null) }
-    var lastSelectionPoint by remember { mutableStateOf<Triple<Int, Float, Float>?>(null) }
 
     // Scroll & pager state
     val listState = rememberLazyListState(
@@ -150,83 +121,67 @@ internal fun AndroidDocumentReader(
         pageCount = { pages.size.coerceAtLeast(1) },
     )
 
-    val currentPage by remember(viewMode, listState, pagerState) {
+    val currentPage by remember(state.viewMode, listState, pagerState) {
         derivedStateOf {
-            when (viewMode) {
+            when (state.viewMode) {
                 ReaderViewMode.CONTINUOUS -> listState.firstVisibleItemIndex.coerceIn(0, pages.lastIndex.coerceAtLeast(0))
                 ReaderViewMode.SINGLE_PAGE -> pagerState.currentPage.coerceIn(0, pages.lastIndex.coerceAtLeast(0))
             }
         }
     }
 
-    // Zoom & pan state (read inside graphicsLayer to keep pinch/pan smooth)
-    var targetScale by remember { mutableFloatStateOf(DOCUMENT_MIN_ZOOM) }
-    var targetPanX by remember { mutableFloatStateOf(0f) }
-    var targetPanY by remember { mutableFloatStateOf(0f) }
-    var isPinching by remember { mutableStateOf(false) }
     val zoomSpring = remember(glassPerformance) { LiquidMotion.snappySpring<Float>(glassPerformance) }
     val animatedScale = animateLiquidFloatAsState(
-        targetValue = targetScale,
+        targetValue = state.targetScale,
         animationSpec = zoomSpring,
         label = "ReaderZoomScale",
     )
     val animatedPanX = animateLiquidFloatAsState(
-        targetValue = targetPanX,
+        targetValue = state.targetPanX,
         animationSpec = zoomSpring,
         label = "ReaderPanX",
     )
     val animatedPanY = animateLiquidFloatAsState(
-        targetValue = targetPanY,
+        targetValue = state.targetPanY,
         animationSpec = zoomSpring,
         label = "ReaderPanY",
     )
-    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
-    var committedZoomScale by remember { mutableFloatStateOf(DOCUMENT_MIN_ZOOM) }
-    val zoomBucket = resolveZoomBucket(committedZoomScale)
 
     // Persist reading preferences into RAM cache on dispose
     DisposableEffect(entry) {
         onDispose {
-            entry.lastReadingTheme = readingTheme
-            entry.lastViewMode = viewMode
-            entry.lastRotationDegrees = rotationDegrees
-            entry.lastScrollIndex = currentPage
-            entry.lastScrollOffset = if (viewMode == ReaderViewMode.CONTINUOUS) {
-                listState.firstVisibleItemScrollOffset
-            } else {
-                0
-            }
+            state.persistTo(entry, currentPage, listState.firstVisibleItemScrollOffset)
         }
     }
 
     // Prefetch adjacent pages whenever page, theme, or zoom bucket changes
-    LaunchedEffect(entry, currentPage, zoomBucket, readingTheme) {
+    LaunchedEffect(entry, currentPage, state.zoomBucket, state.readingTheme) {
         entry.prefetchAround(
             centerPageIndex = currentPage,
             pages = pages,
-            zoomBucket = zoomBucket,
-            theme = readingTheme,
+            zoomBucket = state.zoomBucket,
+            theme = state.readingTheme,
         )
     }
 
     // Debounced off-main search with generation guard
-    LaunchedEffect(entry, searchQuery, searchCaseSensitive, searchWholeWords) {
-        val clean = searchQuery.trim()
-        val generation = ++searchGeneration
+    LaunchedEffect(entry, state.searchQuery, state.searchCaseSensitive, state.searchWholeWords) {
+        val clean = state.searchQuery.trim()
+        val generation = ++state.searchGeneration
         if (clean.length < 2) {
-            isSearching = false
-            searchHits = emptyList()
-            activeHitIndex = 0
+            state.isSearching = false
+            state.searchHits = emptyList()
+            state.activeHitIndex = 0
             return@LaunchedEffect
         }
-        isSearching = true
+        state.isSearching = true
         delay(220L)
         val results = try {
             withContext(Dispatchers.Default) {
                 entry.session.search(
                     query = clean,
-                    caseSensitive = searchCaseSensitive,
-                    wholeWords = searchWholeWords,
+                    caseSensitive = state.searchCaseSensitive,
+                    wholeWords = state.searchWholeWords,
                     maxResults = 120,
                 )
             }
@@ -235,15 +190,15 @@ internal fun AndroidDocumentReader(
         } catch (_: Throwable) {
             emptyList()
         }
-        if (generation == searchGeneration) {
-            searchHits = results
-            activeHitIndex = 0
-            isSearching = false
+        if (generation == state.searchGeneration) {
+            state.searchHits = results
+            state.activeHitIndex = 0
+            state.isSearching = false
             results.firstOrNull()?.let { firstHit ->
                 jumpToPage(
                     targetPage = firstHit.page,
                     pageCount = pages.size,
-                    viewMode = viewMode,
+                    viewMode = state.viewMode,
                     listState = listState,
                     pagerState = pagerState,
                 )
@@ -251,35 +206,33 @@ internal fun AndroidDocumentReader(
         }
     }
 
-    val hitsByPage = remember(searchHits) { searchHits.groupBy { it.page } }
-    val activeHit = searchHits.getOrNull(activeHitIndex)
+    val hitsByPage = remember(state.searchHits) { state.searchHits.groupBy { it.page } }
+    val activeHit = state.activeHit
 
-    val palette = rememberDocumentCanvasPalette(readingTheme)
+    val palette = rememberDocumentCanvasPalette(state.readingTheme)
     val animatedCanvasBg = animateLiquidColorAsState(
         targetValue = palette.canvasBackground,
         animationSpec = LiquidMotion.snappySpring(glassPerformance),
         label = "ReaderCanvasBackground",
     )
-    val sheetOpen = activeSheet != DocumentViewerSheet.NONE
-    val chromeVisibility = animateLiquidFloatAsState(
-        targetValue = if ((chromeVisible || isSearchActive) && !sheetOpen) 1f else 0f,
-        animationSpec = LiquidMotion.snappySpring(glassPerformance),
-        label = "ReaderChromeVisibility",
-    )
+    val isChromeShown = (state.chromeVisible || state.isSearchActive) && !state.sheetOpen
+    val headerSubtitle = remember(currentPage, pages.size, metadata.sourceFormat, metadata.fileSizeBytes) {
+        buildList {
+            if (pages.size > 1) {
+                add("${currentPage + 1} / ${pages.size}")
+            }
+            add(metadata.sourceFormat.name)
+            if (pages.size <= 1 && metadata.fileSizeBytes > 0) {
+                add(formatDocumentFileSize(metadata.fileSizeBytes))
+            }
+        }.joinToString(" · ")
+    }
 
-    fun animateZoomTo(targetScaleValue: Float, focusX: Float = 0f, focusY: Float = 0f) {
-        val clamped = targetScaleValue.coerceIn(DOCUMENT_MIN_ZOOM, DOCUMENT_MAX_ZOOM)
-        isPinching = false
-        committedZoomScale = clamped
-        targetScale = clamped
-        if (clamped <= 1.02f) {
-            targetPanX = 0f
-            targetPanY = 0f
-        } else if (viewportSize.width > 0 && viewportSize.height > 0) {
-            val maxX = ((viewportSize.width * (clamped - 1f)) / 2f).coerceAtLeast(0f)
-            val maxY = ((viewportSize.height * (clamped - 1f)) / 2f).coerceAtLeast(0f)
-            targetPanX = focusX.coerceIn(-maxX, maxX)
-            targetPanY = focusY.coerceIn(-maxY, maxY)
+    BackHandler(enabled = state.sheetOpen || state.activeSelection != null || state.isSearchActive) {
+        when {
+            state.sheetOpen -> state.activeSheet = DocumentViewerSheet.NONE
+            state.activeSelection != null -> state.activeSelection = null
+            state.isSearchActive -> state.toggleSearch(false)
         }
     }
 
@@ -289,7 +242,7 @@ internal fun AndroidDocumentReader(
             jumpToPage(
                 targetPage = safePage,
                 pageCount = pages.size,
-                viewMode = viewMode,
+                viewMode = state.viewMode,
                 listState = listState,
                 pagerState = pagerState,
             )
@@ -312,8 +265,8 @@ internal fun AndroidDocumentReader(
             val selected = entry.selectWordAt(pageIndex, docX, docY)
             if (selected != null && selected.text.isNotBlank()) {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                activeSelection = selected
-                lastSelectionPoint = Triple(pageIndex, docX, docY)
+                state.activeSelection = selected
+                state.lastSelectionPoint = Triple(pageIndex, docX, docY)
             }
         }
     }
@@ -328,7 +281,7 @@ internal fun AndroidDocumentReader(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .onSizeChanged { viewportSize = it },
+            .onSizeChanged { state.viewportSize = it },
     ) {
         // 1. Live-recorded document canvas + Pinch-to-Zoom & Pan viewport container
         //    Wrapped in layerBackdrop(readerBackdrop) so top bar, floating page pill,
@@ -338,7 +291,7 @@ internal fun AndroidDocumentReader(
                 .fillMaxSize()
                 .then(if (supportsRenderEffect) Modifier.liquidGlassBackdropSource(readerBackdrop) else Modifier)
                 .drawBehind { drawRect(animatedCanvasBg.value) }
-                .pointerInput(Unit) {
+                .pointerInput(state) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
                         var didTransform = false
@@ -347,7 +300,7 @@ internal fun AndroidDocumentReader(
                             val pointerCount = event.changes.count { it.pressed }
                             val zoomChange = event.calculateZoom()
                             val panChange = event.calculatePan()
-                            val currentScale = targetScale
+                            val currentScale = state.targetScale
 
                             if (pointerCount >= 2 || (currentScale > 1.02f && panChange != Offset.Zero)) {
                                 val nextScale = (currentScale * zoomChange).coerceIn(
@@ -371,20 +324,20 @@ internal fun AndroidDocumentReader(
                                 val nextPanX = if (nextScale <= 1.02f) {
                                     0f
                                 } else {
-                                    (targetPanX + panChange.x + centroidBiasX).coerceIn(-maxX, maxX)
+                                    (state.targetPanX + panChange.x + centroidBiasX).coerceIn(-maxX, maxX)
                                 }
                                 val nextPanY = if (nextScale <= 1.02f) {
                                     0f
                                 } else {
-                                    (targetPanY + panChange.y + centroidBiasY).coerceIn(-maxY, maxY)
+                                    (state.targetPanY + panChange.y + centroidBiasY).coerceIn(-maxY, maxY)
                                 }
 
                                 if (pointerCount >= 2 || nextScale > 1.02f) {
                                     didTransform = true
-                                    isPinching = true
-                                    targetScale = nextScale
-                                    targetPanX = nextPanX
-                                    targetPanY = nextPanY
+                                    state.isPinching = true
+                                    state.targetScale = nextScale
+                                    state.targetPanX = nextPanX
+                                    state.targetPanY = nextPanY
                                     event.changes.forEach { change ->
                                         if (change.positionChanged()) change.consume()
                                     }
@@ -393,52 +346,53 @@ internal fun AndroidDocumentReader(
                         } while (event.changes.any { it.pressed })
 
                         if (didTransform) {
-                            isPinching = false
-                            val settled = targetScale
-                            if (settled < 1.05f) {
-                                animateZoomTo(DOCUMENT_MIN_ZOOM)
+                            state.isPinching = false
+                            val settled = state.targetScale
+                            if (settled < DOCUMENT_ZOOM_SNAP_THRESHOLD) {
+                                state.animateZoomTo(DOCUMENT_MIN_ZOOM)
                             } else {
-                                committedZoomScale = settled
+                                state.committedZoomScale = settled
                             }
                         }
                     }
                 }
                 .graphicsLayer {
-                    val s = if (isPinching) targetScale else animatedScale.value
+                    val s = if (state.isPinching) state.targetScale else animatedScale.value
                     scaleX = s
                     scaleY = s
-                    translationX = if (isPinching) targetPanX else animatedPanX.value
-                    translationY = if (isPinching) targetPanY else animatedPanY.value
+                    translationX = if (state.isPinching) state.targetPanX else animatedPanX.value
+                    translationY = if (state.isPinching) state.targetPanY else animatedPanY.value
                 },
         ) {
-            val isZoomLocked = committedZoomScale > 1.05f
+            val isZoomLocked = state.isZoomLocked
             val doubleTapHandler: (Offset, IntSize) -> Unit = { tapOffset, pageSize ->
-                val target = computeNextDoubleTapZoom(targetScale)
+                val target = computeNextDoubleTapZoom(state.targetScale)
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 if (target <= 1.02f) {
-                    animateZoomTo(DOCUMENT_MIN_ZOOM)
+                    state.animateZoomTo(DOCUMENT_MIN_ZOOM)
                 } else {
                     val biasX = (pageSize.width / 2f - tapOffset.x) * (target - 1f)
                     val biasY = (pageSize.height / 2f - tapOffset.y) * (target - 1f)
-                    animateZoomTo(target, focusX = biasX, focusY = biasY)
+                    state.animateZoomTo(target, focusX = biasX, focusY = biasY)
                 }
             }
 
-            when (viewMode) {
+            when (state.viewMode) {
                 ReaderViewMode.CONTINUOUS -> {
                     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    val isSinglePage = pages.size == 1
                     LazyColumn(
                         state = listState,
                         userScrollEnabled = !isZoomLocked,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = 8.dp,
-                            end = 8.dp,
-                            top = statusTop + 72.dp,
-                            bottom = navBottom + 76.dp,
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = statusTop + 74.dp,
+                            bottom = navBottom + if (isSinglePage) 28.dp else 80.dp,
                         ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = if (isSinglePage) Arrangement.Center else Arrangement.spacedBy(12.dp),
                     ) {
                         items(
                             items = pages,
@@ -448,20 +402,14 @@ internal fun AndroidDocumentReader(
                             AndroidDocumentPageItem(
                                 entry = entry,
                                 pageInfo = pageInfo,
-                                zoomBucket = zoomBucket,
-                                readingTheme = readingTheme,
-                                rotationDegrees = rotationDegrees,
+                                zoomBucket = state.zoomBucket,
+                                readingTheme = state.readingTheme,
+                                rotationDegrees = state.rotationDegrees,
                                 palette = palette,
                                 pageHits = hitsByPage[pageInfo.index].orEmpty(),
                                 activeSearchHit = activeHit,
-                                activeSelection = activeSelection,
-                                onToggleChrome = {
-                                    if (activeSelection != null) {
-                                        activeSelection = null
-                                    } else {
-                                        chromeVisible = !chromeVisible
-                                    }
-                                },
+                                activeSelection = state.activeSelection,
+                                onToggleChrome = state::toggleChromeOrClearSelection,
                                 onDoubleTapZoom = doubleTapHandler,
                                 onLinkTap = ::handleLinkTap,
                                 onLongPressAt = ::handleLongPress,
@@ -478,8 +426,8 @@ internal fun AndroidDocumentReader(
                             .fillMaxSize()
                             .statusBarsPadding()
                             .navigationBarsPadding(),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 72.dp),
-                        pageSpacing = 10.dp,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 74.dp),
+                        pageSpacing = 12.dp,
                     ) { pageIdx ->
                         val pageInfo = pages[pageIdx]
                         Box(
@@ -489,20 +437,14 @@ internal fun AndroidDocumentReader(
                             AndroidDocumentPageItem(
                                 entry = entry,
                                 pageInfo = pageInfo,
-                                zoomBucket = zoomBucket,
-                                readingTheme = readingTheme,
-                                rotationDegrees = rotationDegrees,
+                                zoomBucket = state.zoomBucket,
+                                readingTheme = state.readingTheme,
+                                rotationDegrees = state.rotationDegrees,
                                 palette = palette,
                                 pageHits = hitsByPage[pageInfo.index].orEmpty(),
                                 activeSearchHit = activeHit,
-                                activeSelection = activeSelection,
-                                onToggleChrome = {
-                                    if (activeSelection != null) {
-                                        activeSelection = null
-                                    } else {
-                                        chromeVisible = !chromeVisible
-                                    }
-                                },
+                                activeSelection = state.activeSelection,
+                                onToggleChrome = state::toggleChromeOrClearSelection,
                                 onDoubleTapZoom = doubleTapHandler,
                                 onLinkTap = ::handleLinkTap,
                                 onLongPressAt = ::handleLongPress,
@@ -513,49 +455,33 @@ internal fun AndroidDocumentReader(
             }
         }
 
-        // 2. Unified Apple QuickLook Top Bar (Title + Search + Appearance + Share, or Inline Search)
+        // 2. Unified Apple QuickLook Top Bar (Title + Metadata + Search + Share + Options)
         ReaderTopChrome(
             title = displayTitle,
+            subtitle = headerSubtitle,
+            visible = isChromeShown,
             backdropState = activeBackdrop,
-            isSearchActive = isSearchActive,
-            searchQuery = searchQuery,
-            isSearching = isSearching,
-            hitCount = searchHits.size,
-            activeHitIndex = activeHitIndex,
-            isSharingPdf = isSharingPdf,
-            chromeVisibility = chromeVisibility,
+            isSearchActive = state.isSearchActive,
+            searchQuery = state.searchQuery,
+            isSearching = state.isSearching,
+            hitCount = state.searchHits.size,
+            activeHitIndex = state.activeHitIndex,
+            isSharingPdf = state.isSharingPdf,
             onBack = onBack,
-            onToggleSearch = { enabled ->
-                isSearchActive = enabled
-                if (!enabled) {
-                    searchQuery = ""
-                    searchHits = emptyList()
-                    activeHitIndex = 0
-                }
-            },
-            onSearchQueryChange = { searchQuery = it },
-            onNextHit = {
-                if (searchHits.isNotEmpty()) {
-                    activeHitIndex = (activeHitIndex + 1) % searchHits.size
-                    navigateToPage(searchHits[activeHitIndex].page)
-                }
-            },
-            onPrevHit = {
-                if (searchHits.isNotEmpty()) {
-                    activeHitIndex = (activeHitIndex - 1 + searchHits.size) % searchHits.size
-                    navigateToPage(searchHits[activeHitIndex].page)
-                }
-            },
-            onOpenSearchResults = { activeSheet = DocumentViewerSheet.SEARCH_RESULTS },
-            onOpenSettings = { activeSheet = DocumentViewerSheet.SETTINGS },
+            onToggleSearch = state::toggleSearch,
+            onSearchQueryChange = { state.searchQuery = it },
+            onNextHit = { state.stepHit(+1)?.let(::navigateToPage) },
+            onPrevHit = { state.stepHit(-1)?.let(::navigateToPage) },
+            onOpenSearchResults = { state.activeSheet = DocumentViewerSheet.SEARCH_RESULTS },
+            onOpenSettings = { state.activeSheet = DocumentViewerSheet.SETTINGS },
             onSharePdf = {
-                if (isSharingPdf) return@ReaderTopChrome
+                if (state.isSharingPdf) return@ReaderTopChrome
                 scope.launch {
-                    isSharingPdf = true
+                    state.isSharingPdf = true
                     try {
                         onSharePdf()
                     } finally {
-                        isSharingPdf = false
+                        state.isSharingPdf = false
                     }
                 }
             },
@@ -563,50 +489,50 @@ internal fun AndroidDocumentReader(
         )
 
         // 3. Minimal Bottom Pill (Page counter/scrubber + optional Zoom Reset) OR Selection Capsule
-        val currentSelection = activeSelection
+        val currentSelection = state.activeSelection
         if (currentSelection != null) {
             ReaderSelectionBar(
                 backdropState = activeBackdrop,
                 onCopy = {
                     copyToClipboard(currentSelection.text)
-                    activeSelection = null
+                    state.activeSelection = null
                 },
                 onExpandLine = {
-                    val point = lastSelectionPoint ?: return@ReaderSelectionBar
+                    val point = state.lastSelectionPoint ?: return@ReaderSelectionBar
                     scope.launch {
                         entry.selectLineAt(point.first, point.second, point.third)
                             ?.takeIf { it.text.isNotBlank() }
-                            ?.let { activeSelection = it }
+                            ?.let { state.activeSelection = it }
                     }
                 },
                 onSearchSelection = {
                     val word = currentSelection.text.trim()
-                    activeSelection = null
+                    state.activeSelection = null
                     if (word.isNotEmpty()) {
-                        isSearchActive = true
-                        chromeVisible = true
-                        searchQuery = word
+                        state.isSearchActive = true
+                        state.chromeVisible = true
+                        state.searchQuery = word
                     }
                 },
                 onShareSelection = {
                     shareText(currentSelection.text)
-                    activeSelection = null
+                    state.activeSelection = null
                 },
-                onDismiss = { activeSelection = null },
+                onDismiss = { state.activeSelection = null },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         } else {
             ReaderQuickLookBottomPill(
+                visible = isChromeShown,
                 backdropState = activeBackdrop,
                 currentPage = currentPage,
                 pageCount = pages.size,
-                zoomScale = committedZoomScale,
-                chromeVisibility = chromeVisibility,
+                zoomScale = state.committedZoomScale,
                 onScrubPage = ::navigateToPage,
-                onOpenNavigator = { activeSheet = DocumentViewerSheet.NAVIGATOR },
+                onOpenNavigator = { state.activeSheet = DocumentViewerSheet.NAVIGATOR },
                 onResetZoom = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    animateZoomTo(DOCUMENT_MIN_ZOOM)
+                    state.animateZoomTo(DOCUMENT_MIN_ZOOM)
                 },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
@@ -614,33 +540,32 @@ internal fun AndroidDocumentReader(
     }
 
     // 4. Streamlined Modal Sheets
-    when (activeSheet) {
+    when (state.activeSheet) {
         DocumentViewerSheet.NAVIGATOR -> {
             DocumentNavigatorSheet(
-                backdropState = activeBackdrop,
                 entry = entry,
                 pages = pages,
                 outline = flatOutline,
-                annotations = annotations,
+                annotations = state.annotations,
                 currentPage = currentPage,
-                readingTheme = readingTheme,
+                readingTheme = state.readingTheme,
                 onSelectPage = ::navigateToPage,
-                onDismiss = { activeSheet = DocumentViewerSheet.NONE },
+                onDismiss = { state.activeSheet = DocumentViewerSheet.NONE },
             )
         }
 
         DocumentViewerSheet.SETTINGS -> {
             DocumentSettingsSheet(
-                backdropState = activeBackdrop,
                 metadata = metadata,
-                readingTheme = readingTheme,
-                viewMode = viewMode,
-                rotationDegrees = rotationDegrees,
-                onSelectTheme = { readingTheme = it },
+                readingTheme = state.readingTheme,
+                viewMode = state.viewMode,
+                rotationDegrees = state.rotationDegrees,
+                zoomScale = state.committedZoomScale,
+                onSelectTheme = { state.readingTheme = it },
                 onSelectViewMode = { nextMode ->
-                    if (nextMode != viewMode) {
+                    if (nextMode != state.viewMode) {
                         val anchorPage = currentPage
-                        viewMode = nextMode
+                        state.viewMode = nextMode
                         scope.launch {
                             jumpToPage(
                                 targetPage = anchorPage,
@@ -652,9 +577,17 @@ internal fun AndroidDocumentReader(
                         }
                     }
                 },
+                onStepZoom = { delta ->
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    state.stepZoom(delta)
+                },
+                onResetZoom = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    state.animateZoomTo(DOCUMENT_MIN_ZOOM)
+                },
                 onRotate90 = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    rotationDegrees = (rotationDegrees + 90) % 360
+                    state.rotate90()
                 },
                 onCopyPageText = {
                     val targetPage = currentPage
@@ -666,25 +599,24 @@ internal fun AndroidDocumentReader(
                     }
                 },
                 onOpenExternally = onOpenExternally,
-                onDismiss = { activeSheet = DocumentViewerSheet.NONE },
+                onDismiss = { state.activeSheet = DocumentViewerSheet.NONE },
             )
         }
 
         DocumentViewerSheet.SEARCH_RESULTS -> {
             DocumentSearchResultsSheet(
-                backdropState = activeBackdrop,
-                query = searchQuery,
-                hits = searchHits,
-                activeHitIndex = activeHitIndex,
-                caseSensitive = searchCaseSensitive,
-                wholeWords = searchWholeWords,
-                onToggleCaseSensitive = { searchCaseSensitive = !searchCaseSensitive },
-                onToggleWholeWords = { searchWholeWords = !searchWholeWords },
+                query = state.searchQuery,
+                hits = state.searchHits,
+                activeHitIndex = state.activeHitIndex,
+                caseSensitive = state.searchCaseSensitive,
+                wholeWords = state.searchWholeWords,
+                onToggleCaseSensitive = { state.searchCaseSensitive = !state.searchCaseSensitive },
+                onToggleWholeWords = { state.searchWholeWords = !state.searchWholeWords },
                 onSelectHit = { idx ->
-                    activeHitIndex = idx
-                    searchHits.getOrNull(idx)?.let { navigateToPage(it.page) }
+                    state.activeHitIndex = idx
+                    state.searchHits.getOrNull(idx)?.let { navigateToPage(it.page) }
                 },
-                onDismiss = { activeSheet = DocumentViewerSheet.NONE },
+                onDismiss = { state.activeSheet = DocumentViewerSheet.NONE },
             )
         }
 
