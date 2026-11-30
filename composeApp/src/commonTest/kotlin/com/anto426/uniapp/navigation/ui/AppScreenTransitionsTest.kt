@@ -17,12 +17,16 @@ class AppScreenTransitionsTest {
         val pages = appTopLevelRoutes + listOf(
             AppRoute.Theme, AppRoute.Grades, AppRoute.Grades, AppRoute.CourseDetail("course"),
             AppRoute.TransportBooking, AppRoute.ReservationDetail("ticket"), AppRoute.ContactDetail("contact"),
-            AppRoute.Privacy, AppRoute.Updates,
+            AppRoute.Privacy, AppRoute.Updates, AppRoute.Changelog,
         )
         for (page in pages) {
             assertEquals(UniMotion.contentTransition, AppScreenTransitions.preset(AppRoute.Home, page))
             assertEquals(UniMotion.contentTransition, AppScreenTransitions.preset(page, AppRoute.Home))
         }
+        assertEquals(UniMotion.contentTransition, AppScreenTransitions.preset(AppRoute.Updates, AppRoute.Changelog))
+        assertEquals(UniMotion.contentTransition, AppScreenTransitions.preset(AppRoute.Changelog, AppRoute.Updates))
+        assertEquals(true, AppScreenTransitions.isForward(AppRoute.Updates, AppRoute.Changelog, isPop = false))
+        assertEquals(false, AppScreenTransitions.isForward(AppRoute.Changelog, AppRoute.Updates, isPop = true))
         assertEquals(UniMotion.contentTransition, AppScreenTransitions.preset(AppRoute.Login, AppRoute.Privacy))
     }
 

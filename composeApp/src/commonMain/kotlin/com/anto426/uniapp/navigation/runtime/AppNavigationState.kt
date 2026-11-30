@@ -29,6 +29,8 @@ import com.anto426.uniapp.session.model.AppSessionState
 internal class AppNavigationState(
     val authBackStack: NavBackStack<NavKey>,
     val topLevelBackStacks: Map<AppRoute, NavBackStack<NavKey>>,
+    val mandatoryUpdateBackStack: NavBackStack<NavKey>,
+    val changelogBackStack: NavBackStack<NavKey>,
     internal val activeRootState: MutableState<AppRoute>,
     val navigator: AppNavigator,
 ) {
@@ -78,6 +80,16 @@ internal fun rememberAppNavigationState(sessionState: AppSessionState): AppNavig
                 route,
             )
         }
+    val mandatoryUpdateBackStack =
+        rememberNavBackStack(
+            AppNavigationSavedStateConfiguration,
+            AppRoute.Updates,
+        )
+    val changelogBackStack =
+        rememberNavBackStack(
+            AppNavigationSavedStateConfiguration,
+            AppRoute.Changelog,
+        )
     val activeRootState =
         rememberSerializable(
             serializer = MutableStateSerializer(AppRoute.serializer()),
@@ -100,10 +112,12 @@ internal fun rememberAppNavigationState(sessionState: AppSessionState): AppNavig
             )
         }
 
-    return remember(authBackStack, topLevelBackStacks, activeRootState, navigator) {
+    return remember(authBackStack, topLevelBackStacks, mandatoryUpdateBackStack, changelogBackStack, activeRootState, navigator) {
         AppNavigationState(
             authBackStack = authBackStack,
             topLevelBackStacks = topLevelBackStacks,
+            mandatoryUpdateBackStack = mandatoryUpdateBackStack,
+            changelogBackStack = changelogBackStack,
             activeRootState = activeRootState,
             navigator = navigator,
         )

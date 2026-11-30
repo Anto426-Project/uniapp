@@ -95,6 +95,30 @@ class AppNavigatorTest {
     }
 
     @Test
+    fun selectingTopLevelTabOrNavigatingClosesReleaseNotes() {
+        val fixture = Fixture(activeRoot = AppRoute.Home)
+        val navigator = fixture.navigator
+        navigator.reconcile()
+
+        // Open Changelog from Home; tapping Home again on the bottom bar must close Changelog.
+        navigator.navigate(AppRoute.Changelog)
+        assertEquals(AppRoute.Changelog, navigator.currentRoute)
+        assertEquals(NavigationResult.Navigated(AppRoute.Home), navigator.selectTopLevel(AppRoute.Home))
+        assertEquals(AppRoute.Home, navigator.currentRoute)
+
+        // Open Changelog and switch to another top-level tab; Changelog must close cleanly.
+        navigator.navigate(AppRoute.Changelog)
+        assertEquals(AppRoute.Changelog, navigator.currentRoute)
+        assertEquals(NavigationResult.Navigated(AppRoute.Didactics), navigator.selectTopLevel(AppRoute.Didactics))
+        assertEquals(AppRoute.Didactics, navigator.currentRoute)
+
+        // Open Changelog and navigate to a detail route; Changelog must close cleanly.
+        navigator.navigate(AppRoute.Changelog)
+        assertEquals(NavigationResult.Navigated(AppRoute.Taxes), navigator.navigate(AppRoute.Taxes))
+        assertEquals(AppRoute.Taxes, navigator.currentRoute)
+    }
+
+    @Test
     fun lockingTheSessionKeepsReleaseNotesOpenAndBackReturnsToUnlock() {
         val fixture = Fixture(activeRoot = AppRoute.Home)
         val navigator = fixture.navigator

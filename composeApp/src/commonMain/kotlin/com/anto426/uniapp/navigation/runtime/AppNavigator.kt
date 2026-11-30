@@ -72,7 +72,10 @@ class AppNavigator internal constructor(
     fun navigate(requested: AppRoute): NavigationResult {
         val destination = routeGuard.resolve(requested, sessionState())
         if (destination != requested) {
-            activate(destination, clearAuthenticatedState = destination == AppRoute.Login)
+            Snapshot.withMutableSnapshot {
+                changelogOpen.value = false
+                activate(destination, clearAuthenticatedState = destination == AppRoute.Login)
+            }
             return NavigationResult.Redirected(requested, destination)
         }
         if (currentRoute == destination) return NavigationResult.Ignored
@@ -82,15 +85,18 @@ class AppNavigator internal constructor(
         }
         if (destination.isTopLevel) return selectTopLevel(destination)
 
-        if (activeRoot.isTopLevel) {
-            // A destination opened from a card or quick action belongs to the stack that launched
-            // it. For example Home -> Exams -> Back must return directly to Home, while opening the
-            // same destination from Didactics naturally returns to Didactics.
-            activeBackStack.add(destination)
-        } else {
-            // Public legal pages opened from Login remain in the signed-out flow so Back returns
-            // to Login instead of exposing an authenticated top-level stack.
-            activeBackStack.add(destination)
+        Snapshot.withMutableSnapshot {
+            changelogOpen.value = false
+            if (activeRoot.isTopLevel) {
+                // A destination opened from a card or quick action belongs to the stack that launched
+                // it. For example Home -> Exams -> Back must return directly to Home, while opening the
+                // same destination from Didactics naturally returns to Didactics.
+                if (activeBackStack.lastOrNull() != destination) activeBackStack.add(destination)
+            } else {
+                // Public legal pages opened from Login remain in the signed-out flow so Back returns
+                // to Login instead of exposing an authenticated top-level stack.
+                if (activeBackStack.lastOrNull() != destination) activeBackStack.add(destination)
+            }
         }
         return NavigationResult.Navigated(destination)
     }
@@ -98,13 +104,20 @@ class AppNavigator internal constructor(
     fun selectTopLevel(requested: AppRoute): NavigationResult {
         require(requested.isTopLevel) { "Only top-level routes can be selected by the navigation bar" }
         val destination = routeGuard.resolve(requested, sessionState())
+        val wasChangelogOpen = changelogOpen.value
         if (destination == activeRoot) {
-            if (activeBackStack.size == 1) return NavigationResult.Ignored
-            Snapshot.withMutableSnapshot { resetStack(activeBackStack, destination) }
+            if (activeBackStack.size == 1 && !wasChangelogOpen) return NavigationResult.Ignored
+            Snapshot.withMutableSnapshot {
+                changelogOpen.value = false
+                if (activeBackStack.size > 1) resetStack(activeBackStack, destination)
+            }
             return NavigationResult.Navigated(destination)
         }
 
-        activate(destination)
+        Snapshot.withMutableSnapshot {
+            changelogOpen.value = false
+            activate(destination)
+        }
         return if (destination == requested) {
             NavigationResult.Navigated(destination)
         } else {

@@ -275,7 +275,10 @@ internal fun AppNavigationHost(
         bottomBar = {
             if (showBottomBar) {
                 Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter)) {
-                    val selectedRoot = navigator.currentTopLevelRoute ?: route.topLevelParent()
+                    val selectedRoot =
+                        navigator.currentTopLevelRoute
+                            ?: navigationState.activeRoot.takeIf { it in topLevelRoutes }
+                            ?: route.topLevelParent()
                     val selectedIndex = topLevelRoutes.indexOf(selectedRoot).coerceAtLeast(0)
                     LiquidNavigationBar(
                         selectedIndex = selectedIndex,
@@ -428,33 +431,47 @@ internal fun AppNavigationHost(
                     emptyList()
                 }
 
-                when {
-                    !canShowSessionContent && isChangelog -> {
-                        UniBackHandler(enabled = true, onBack = goBack)
-                        ChangelogRoute(updateUiState, viewModelKey = "public-changelog")
+                val currentUpdateUiState = rememberUpdatedState(updateUiState)
+                val mandatoryEntries =
+                    rememberSingleStackDecoratedEntries(navigationState.mandatoryUpdateBackStack) { key ->
+                        NavEntry(key = key, metadata = mapOf(AppScreenTransitions.RouteMetadataKey to AppRoute.Updates)) {
+                            Box(Modifier.fillMaxSize().graphicsLayer(clip = false)) {
+                                UpdatesScreen(
+                                    uiState = currentUpdateUiState.value,
+                                    onRetry = updateViewModel::refresh,
+                                    onOpenUpdate = updateViewModel::openUpdate,
+                                    onOpenChangelog = openChangelog,
+                                    onToggleDebugMandatory = updateViewModel::setDebugMandatorySimulation,
+                                )
+                            }
+                        }
                     }
-                    isMandatoryUpdate -> UpdatesScreen(
-                        uiState = updateUiState,
-                        onRetry = updateViewModel::refresh,
-                        onOpenUpdate = updateViewModel::openUpdate,
-                        onOpenChangelog = openChangelog,
-                        onToggleDebugMandatory = updateViewModel::setDebugMandatorySimulation,
-                    )
-                    isResolvingSessionRoute -> AppLoadingState()
+                val changelogEntries =
+                    rememberSingleStackDecoratedEntries(navigationState.changelogBackStack) { key ->
+                        NavEntry(key = key, metadata = mapOf(AppScreenTransitions.RouteMetadataKey to AppRoute.Changelog)) {
+                            Box(Modifier.fillMaxSize().graphicsLayer(clip = false)) {
+                                ChangelogRoute(currentUpdateUiState.value, viewModelKey = "public-changelog")
+                            }
+                        }
+                    }
+
+                when {
+                    !isMandatoryUpdate && isResolvingSessionRoute && !isChangelog -> AppLoadingState()
                     else -> {
                         val displayEntries: List<NavEntry<NavKey>> =
-                            if (isChangelog && sessionEntries.lastOrNull()?.metadata?.get(AppScreenTransitions.RouteMetadataKey) != AppRoute.Changelog) {
-                                sessionEntries + NavEntry<NavKey>(
-                                    key = AppRoute.Changelog,
-                                    metadata = mapOf(AppScreenTransitions.RouteMetadataKey to AppRoute.Changelog),
-                                ) {
-                                    Box(Modifier.fillMaxSize().graphicsLayer(clip = false)) {
-                                        ChangelogRoute(updateUiState, viewModelKey = "public-changelog")
-                                    }
-                                }
-                            } else {
-                                sessionEntries
+                            when {
+                                isMandatoryUpdate ->
+                                    if (isChangelog) mandatoryEntries + changelogEntries else mandatoryEntries
+
+                                !canShowSessionContent -> changelogEntries
+
+                                isChangelog &&
+                                    sessionEntries.lastOrNull()?.metadata?.get(AppScreenTransitions.RouteMetadataKey) != AppRoute.Changelog ->
+                                    sessionEntries + changelogEntries
+
+                                else -> sessionEntries
                             }
+                        UniBackHandler(enabled = isChangelog && displayEntries.size <= 1, onBack = goBack)
                         val selectedTransition = LocalUniContentTransition.current
                         val forwardTransition = rememberLiquidContentTransition<Scene<NavKey>>(
                             transition = selectedTransition,

@@ -34,6 +34,21 @@ import com.kyant.shapes.Capsule
 import org.jetbrains.compose.resources.stringResource
 import uniapp.composeapp.generated.resources.*
 
+@Composable
+internal fun rememberSingleStackDecoratedEntries(
+    backStack: androidx.navigation3.runtime.NavBackStack<NavKey>,
+    entryProvider: (NavKey) -> NavEntry<NavKey>,
+): List<NavEntry<NavKey>> =
+    rememberDecoratedNavEntries(
+        backStack = backStack,
+        entryDecorators =
+            listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator(),
+            ),
+        entryProvider = entryProvider,
+    )
+
 /**
  * Decorates every retained stack independently, as required by Navigation 3 for multiple stacks.
  * Only the active flow (plus Home for exit-through-Home) is exposed to NavDisplay.
