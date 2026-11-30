@@ -21,9 +21,6 @@ open class FakeUniAppDataSource : UniGateway {
     override suspend fun loadConnectedDevices(forceRefresh: Boolean) = emptyList<ConnectedDevice>()
     override suspend fun disconnectDevice(targetToken: String) = "OK"
     override suspend fun disconnectAllOtherDevices() = "OK"
-    override suspend fun loadCloudPreferences() = CloudPreferencesSnapshot()
-    override suspend fun saveCloudPreferences(update: CloudPreferencesUpdate): CloudPreferencesSaveResult =
-        CloudPreferencesSaveResult.Saved(update.baseVersion + 1L)
     override suspend fun loadAttendanceHistory(forceRefresh: Boolean) = emptyList<AttendanceRecord>()
     override suspend fun registerAttendance(
         qrCode: String,
@@ -50,7 +47,6 @@ open class FakeUniAppDataSource : UniGateway {
         request: SurveySaveRequest,
     ): SurveyForm = error("Unused")
     override suspend fun saveSurvey(courseId: String, request: SurveySaveRequest) = "OK"
-    override suspend fun loadSurveyCompilationStatus(adCod: String, forceRefresh: Boolean) = false
     override suspend fun loadTransportData(forceRefresh: Boolean) = TransportData("", bookings = emptyList(), totalCount = 0)
     override suspend fun bookTransport(request: TransportBookingRequest): TransportActionResult = TransportActionResult.Completed
     override suspend fun bookTransportTrips(

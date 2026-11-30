@@ -96,7 +96,6 @@ class ThemeViewModel(
     private val pageMotionWrites = Mutex()
     private var pageMotionChanged = false
     private val sliderJobs = mutableMapOf<String, Job>()
-    var onThemeModeChanged: ((AppThemeMode) -> Unit)? = null
 
     init {
         viewModelScope.launch {
@@ -199,13 +198,6 @@ class ThemeViewModel(
     fun selectThemeMode(mode: AppThemeMode) {
         mutableUiState.value = mutableUiState.value.copy(themeMode = mode)
         persistPreference(UniAppDataKeys.ThemeMode, mode.name)
-        onThemeModeChanged?.invoke(mode)
-    }
-
-    internal fun applyCloudThemeMode(mode: AppThemeMode) {
-        if (mutableUiState.value.themeMode == mode) return
-        mutableUiState.value = mutableUiState.value.copy(themeMode = mode)
-        persistPreference(UniAppDataKeys.ThemeMode, mode.name, showSuccess = false)
     }
 
     fun selectBackgroundStyle(style: String) {
@@ -289,7 +281,6 @@ class ThemeViewModel(
         val defaults = ThemeUiState()
         updatePageMotion(defaults.pageMotion)
         mutableUiState.value = defaults
-        onThemeModeChanged?.invoke(defaults.themeMode)
         viewModelScope.launch {
             try {
                 localDataStore.write(LocalDataScope.Application, UniAppDataKeys.ThemeSelection, defaults.selectedThemeIndex)

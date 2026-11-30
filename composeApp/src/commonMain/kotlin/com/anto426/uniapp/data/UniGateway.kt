@@ -12,9 +12,6 @@ import com.anto426.uniapp.data.contract.LibrarySpaceCalendar
 import com.anto426.uniapp.data.contract.LibrarySpaceSelection
 import com.anto426.unisdk.model.AttendanceRecord
 import com.anto426.unisdk.model.Career
-import com.anto426.unisdk.model.CloudPreferencesSaveResult
-import com.anto426.unisdk.model.CloudPreferencesSnapshot
-import com.anto426.unisdk.model.CloudPreferencesUpdate
 import com.anto426.unisdk.model.ConnectedDevice
 import com.anto426.unisdk.model.CourseSyllabus
 import com.anto426.unisdk.model.ExamRound
@@ -73,8 +70,6 @@ interface UniGateway {
     suspend fun loadConnectedDevices(forceRefresh: Boolean = false): List<ConnectedDevice>
     suspend fun disconnectDevice(targetToken: String): String
     suspend fun disconnectAllOtherDevices(): String
-    suspend fun loadCloudPreferences(): CloudPreferencesSnapshot
-    suspend fun saveCloudPreferences(update: CloudPreferencesUpdate): CloudPreferencesSaveResult
     suspend fun loadAttendanceHistory(forceRefresh: Boolean = false): List<AttendanceRecord>
     suspend fun registerAttendance(
         qrCode: String,
@@ -97,7 +92,6 @@ interface UniGateway {
     suspend fun loadSurveyFirstPage(courseId: String, tagList: String): SurveyForm
     suspend fun loadSurveyQuestions(courseId: String, request: SurveySaveRequest): SurveyForm
     suspend fun saveSurvey(courseId: String, request: SurveySaveRequest): String
-    suspend fun loadSurveyCompilationStatus(adCod: String, forceRefresh: Boolean = false): Boolean
     suspend fun loadTransportData(forceRefresh: Boolean = false): TransportData
     fun streamTransportData(forceRefresh: Boolean = false): Flow<TransportData> = flow {
         emit(loadTransportData(forceRefresh))

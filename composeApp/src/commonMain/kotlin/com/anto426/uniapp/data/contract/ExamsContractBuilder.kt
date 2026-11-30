@@ -349,6 +349,9 @@ internal suspend fun AcademicContentItem.orderedAcademicDetailFields(
         "percorso", "cds", "corso di laurea", "argomento", "titolo tesi", "titolo", "voto",
     )
     return parsed
+        .sortedBy { (label, _) ->
+            priorities.indexOf(label.lowercase()).takeIf { it >= 0 } ?: Int.MAX_VALUE
+        }
         .map { (label, value) ->
             val normalizedLabel = when (label.lowercase()) {
                 "discussione", "data tesi" -> getString(Res.string.ui_thesis_discussion_date)
@@ -357,8 +360,5 @@ internal suspend fun AcademicContentItem.orderedAcademicDetailFields(
                 else -> label
             }
             normalizedLabel to value
-        }
-        .sortedBy { (label, _) ->
-            priorities.indexOf(label.lowercase()).takeIf { it >= 0 } ?: Int.MAX_VALUE
         }
 }

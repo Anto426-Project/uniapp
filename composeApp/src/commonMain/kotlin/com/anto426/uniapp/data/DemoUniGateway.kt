@@ -225,11 +225,6 @@ internal class DemoUniGateway(
     override suspend fun loadConnectedDevices(forceRefresh: Boolean) = DemoCatalog.load().devices
     override suspend fun disconnectDevice(targetToken: String) = feedback()
     override suspend fun disconnectAllOtherDevices() = feedback()
-    override suspend fun loadCloudPreferences() = com.anto426.unisdk.model.CloudPreferencesSnapshot()
-    override suspend fun saveCloudPreferences(
-        update: com.anto426.unisdk.model.CloudPreferencesUpdate,
-    ): com.anto426.unisdk.model.CloudPreferencesSaveResult =
-        com.anto426.unisdk.model.CloudPreferencesSaveResult.Saved(update.baseVersion + 1L)
     override suspend fun loadAttendanceHistory(forceRefresh: Boolean) = DemoCatalog.load().attendance
     override suspend fun registerAttendance(qrCode: String, deviceLatitude: Double?, deviceLongitude: Double?, deviceAccuracyMeters: Double?) = feedback()
     override suspend fun loadUniversityNews(forceRefresh: Boolean) = DemoCatalog.load().news
@@ -349,8 +344,6 @@ internal class DemoUniGateway(
         lock.withLock { surveys = (surveys ?: DemoCatalog.load().surveys).map { if (it.courseId == courseId) it.copy(completed = true) else it } }
         return feedback()
     }
-    override suspend fun loadSurveyCompilationStatus(adCod: String, forceRefresh: Boolean) =
-        loadSurveyCourses(false).firstOrNull { it.adCod == adCod }?.completed == true
     override suspend fun loadTransportData(forceRefresh: Boolean): TransportData = lock.withLock {
         val base = transport ?: DemoCatalog.load().transport.copy(
             subscriptions = listOf(

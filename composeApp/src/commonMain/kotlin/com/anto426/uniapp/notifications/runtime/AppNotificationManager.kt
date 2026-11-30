@@ -1,6 +1,9 @@
 package com.anto426.uniapp.notifications.runtime
 
+import com.anto426.uniapp.localization.readAppString
 import com.anto426.uniapp.presentation.userMessage
+import uniapp.composeapp.generated.resources.Res
+import uniapp.composeapp.generated.resources.msg_notifications_register_failed
 
 import com.anto426.firebase.PushNotificationConnector
 import com.anto426.firebase.RemotePushMessage
@@ -132,7 +135,7 @@ internal class AppNotificationManager(
 
     private suspend fun recordError(error: Throwable) {
         lastError.value =
-            error.userMessage("Impossibile registrare il dispositivo per le notifiche.")
+            error.userMessage { readAppString(Res.string.msg_notifications_register_failed) }
     }
 }
 

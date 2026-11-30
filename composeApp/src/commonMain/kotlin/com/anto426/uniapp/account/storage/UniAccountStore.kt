@@ -15,6 +15,7 @@ import com.anto426.uniapp.account.model.UniAccountProfileSummary
 import com.anto426.uniapp.account.model.UniProfileRole
 import com.anto426.unisdk.model.CareerType
 import com.anto426.uniapp.account.platform.generateAccountStorageIdentifier
+import com.anto426.uniapp.data.runSuspendCatching
 import com.anto426.unisdk.session.UniCredentials
 import com.anto426.unisdk.session.UniSessionTicket
 import com.anto426.unisdk.session.UniUserProfile
@@ -155,7 +156,7 @@ class UniAccountStore(
                     .asSequence()
                     .map(StoredAccount::accountId)
                     .filterNot { it == accountId }
-                    .forEach { duplicateId -> runCatching { storageManager.destroyVault(duplicateId) } }
+                    .forEach { duplicateId -> runSuspendCatching { storageManager.destroyVault(duplicateId) } }
             } finally {
                 exportedTicket.fill(0)
             }
@@ -286,14 +287,14 @@ class UniAccountStore(
                 val bytes = vault.getBytes(PROFILE_IMAGE_BYTES_KEY) ?: return@withAccountStorage null
                 CachedProfileImage(savedAtMillis = savedAt, bytes = bytes, source = storedSource)
             } catch (_: SecureStorageCorruptedException) {
-                runCatching { vault.remove(PROFILE_IMAGE_BYTES_KEY) }
-                runCatching { vault.remove(PROFILE_IMAGE_SOURCE_KEY) }
-                runCatching { vault.remove(PROFILE_IMAGE_SAVED_AT_KEY) }
+                runSuspendCatching { vault.remove(PROFILE_IMAGE_BYTES_KEY) }
+                runSuspendCatching { vault.remove(PROFILE_IMAGE_SOURCE_KEY) }
+                runSuspendCatching { vault.remove(PROFILE_IMAGE_SAVED_AT_KEY) }
                 null
             } catch (_: SecureStorageDecodingException) {
-                runCatching { vault.remove(PROFILE_IMAGE_BYTES_KEY) }
-                runCatching { vault.remove(PROFILE_IMAGE_SOURCE_KEY) }
-                runCatching { vault.remove(PROFILE_IMAGE_SAVED_AT_KEY) }
+                runSuspendCatching { vault.remove(PROFILE_IMAGE_BYTES_KEY) }
+                runSuspendCatching { vault.remove(PROFILE_IMAGE_SOURCE_KEY) }
+                runSuspendCatching { vault.remove(PROFILE_IMAGE_SAVED_AT_KEY) }
                 null
             }
         }

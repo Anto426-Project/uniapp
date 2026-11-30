@@ -3,7 +3,6 @@ package com.anto426.uniapp.data
 import com.anto426.securestorage.SecureStorageCorruptedException
 import com.anto426.securestorage.SecureStorageDecodingException
 import com.anto426.uniapp.account.storage.UniAccountStore
-import com.anto426.uniapp.data.contract.LibraryBookCopyAction
 import com.anto426.uniapp.data.contract.LibraryBookDetail
 import com.anto426.uniapp.data.contract.LibraryBookLoanDraft
 import com.anto426.uniapp.data.contract.LibraryBookingOption
@@ -14,26 +13,14 @@ import com.anto426.uniapp.data.contract.LibraryMovementItem
 import com.anto426.uniapp.data.contract.LibrarySpaceBookingOutcome
 import com.anto426.uniapp.data.contract.LibrarySpaceCalendar
 import com.anto426.uniapp.data.contract.LibrarySpaceSelection
-import com.anto426.uniapp.data.contract.LibraryTextParser
 import com.anto426.uniapp.session.model.AppSessionState
 import com.anto426.unisdk.UniClient
-import com.anto426.unisdk.api.LibraryApi
-import com.anto426.unisdk.errors.UniSdkErrorCode
-import com.anto426.unisdk.errors.UniSdkException
 import com.anto426.unisdk.model.AttendanceRecord
 import com.anto426.unisdk.model.Career
 import com.anto426.unisdk.model.ConnectedDevice
 import com.anto426.unisdk.model.CourseSyllabus
 import com.anto426.unisdk.model.ExamRound
 import com.anto426.unisdk.model.ExamStatisticRecord
-import com.anto426.unisdk.model.LibraryBook
-import com.anto426.unisdk.model.LibraryBookAction
-import com.anto426.unisdk.model.LibraryBookMovement
-import com.anto426.unisdk.model.LibraryBookRequestDraft
-import com.anto426.unisdk.model.LibraryBookingContext
-import com.anto426.unisdk.model.LibraryCalendar
-import com.anto426.unisdk.model.LibraryResourceBooking
-import com.anto426.unisdk.model.LibrarySlot
 import com.anto426.unisdk.model.ProfessorDashboard
 import com.anto426.unisdk.model.StudentDetails
 import com.anto426.unisdk.model.StudyPlan
@@ -60,7 +47,6 @@ import com.anto426.unisdk.model.UniversityDocumentPage
 import com.anto426.unisdk.model.UniversityDocumentSort
 import com.anto426.unisdk.model.UniversityNews
 import com.anto426.unisdk.platform.currentEpochMillis
-import com.anto426.unisdk.session.LibrarySession
 import com.anto426.unisdk.session.UniCredentials
 import com.anto426.unisdk.session.UniSession
 import kotlinx.coroutines.CancellationException
@@ -90,24 +76,9 @@ class PortalUniGateway(
     private val requestLocks = mutableMapOf<String, Mutex>()
     private val savedAtGuard = Mutex()
     private val savedAtByKey = mutableMapOf<String, Long>()
-
-    // Opaque token vault for Sebina library session objects
-    private data class OwnedLibraryHandle<T>(
-        val session: LibrarySession,
-        val value: T,
-    )
-    private val libraryHandleLock = Mutex()
-    private var nextLibraryToken = 0L
-    private val bookActions = mutableMapOf<String, OwnedLibraryHandle<LibraryBookAction>>()
-    private val bookDrafts = mutableMapOf<String, OwnedLibraryHandle<LibraryBookRequestDraft>>()
-    private val movements = mutableMapOf<String, OwnedLibraryHandle<LibraryBookMovement>>()
-    private val bookingContexts = mutableMapOf<String, OwnedLibraryHandle<LibraryBookingContext>>()
-    private val spaceBookings = mutableMapOf<String, OwnedLibraryHandle<LibraryResourceBooking>>()
-    private val calendars = mutableMapOf<String, OwnedLibraryHandle<Pair<LibraryCalendar, Map<String, LibrarySlot>>>>()
-
-    private fun issueLibraryToken(prefix: String): String {
-        nextLibraryToken += 1
-        return "$prefix#$nextLibraryToken"
+    private val libraryGateway = PortalLibraryGateway(sessions) {
+        val context = activeContext()
+        context.accountId to context.sessionState.account.activeProfileId
     }
 
     private fun ActiveAccountContext.profileScopedKey(key: String): String =
@@ -124,19 +95,6 @@ class PortalUniGateway(
     private suspend fun <T> ActiveAccountContext.backend(
         block: suspend UniClient.(UniSession, UniCredentials) -> T,
     ): T = sessions.callAuthenticated(accountId, sessionState.account.activeProfileId, block)
-
-    private suspend fun <T> withAuthenticatedLibrary(
-        retryOnExpiry: Boolean = true,
-        block: suspend LibraryApi.(LibrarySession) -> T,
-    ): T {
-        val context = activeContext()
-        return sessions.withAuthenticatedLibrarySession(
-            context.accountId,
-            context.sessionState.account.activeProfileId,
-            retryOnExpiry,
-            block,
-        )
-    }
 
     private fun ensureCurrent(context: ActiveAccountContext) {
         if (sessions.state.value !== context.sessionState) {
@@ -184,7 +142,7 @@ class PortalUniGateway(
 
     override fun streamCareer(forceRefresh: Boolean): Flow<Career> =
         cachedStream(
-            key = "career-v2",
+            key = UniDiskCacheKeys.CAREER,
             policy = UniCachePolicies.Career,
             serializer = Career.serializer(),
             forceRefresh = forceRefresh,
@@ -199,7 +157,7 @@ class PortalUniGateway(
 
     override fun streamProfessorDashboard(forceRefresh: Boolean): Flow<ProfessorDashboard> =
         cachedStream(
-            key = "professor-dashboard",
+            key = UniDiskCacheKeys.PROFESSOR_DASHBOARD,
             policy = UniCachePolicies.ProfessorDashboard,
             serializer = ProfessorDashboard.serializer(),
             forceRefresh = forceRefresh,
@@ -212,13 +170,13 @@ class PortalUniGateway(
         }
 
     override suspend fun loadStudyPlan(forceRefresh: Boolean): StudyPlan =
-        cached("study-plan-v2", UniCachePolicies.StudyPlan, StudyPlan.serializer(), forceRefresh) { context ->
+        cached(UniDiskCacheKeys.STUDY_PLAN, UniCachePolicies.StudyPlan, StudyPlan.serializer(), forceRefresh) { context ->
             context.backend { session, credentials -> career.loadStudyPlan(session, credentials) }
         }
 
     override suspend fun loadExamStatistics(forceRefresh: Boolean): List<ExamStatisticRecord> =
         cached(
-            "exam-statistics-v1",
+            UniDiskCacheKeys.EXAM_STATISTICS,
             UniCachePolicies.ExamStatistics,
             ListSerializer(ExamStatisticRecord.serializer()),
             forceRefresh,
@@ -231,7 +189,7 @@ class PortalUniGateway(
 
     override fun streamExamRounds(forceRefresh: Boolean): Flow<List<ExamRound>> =
         cachedStream(
-            key = "exam-rounds",
+            key = UniDiskCacheKeys.EXAM_ROUNDS,
             policy = UniCachePolicies.ExamRounds,
             serializer = ListSerializer(ExamRound.serializer()),
             forceRefresh = forceRefresh,
@@ -245,7 +203,7 @@ class PortalUniGateway(
 
     override suspend fun loadCourseSyllabus(adsceId: String, forceRefresh: Boolean): CourseSyllabus =
         cached(
-            datasetCacheKey("course-syllabus-v2", adsceId),
+            datasetCacheKey(UniDiskCacheKeys.COURSE_SYLLABUS, adsceId),
             UniCachePolicies.CourseSyllabus,
             CourseSyllabus.serializer(),
             forceRefresh,
@@ -254,25 +212,25 @@ class PortalUniGateway(
     override suspend fun bookExamRound(round: ExamRound): String {
         val context = activeContext()
         return context.backend { session, credentials -> exams.bookExamRound(session, credentials, round) }.also {
-            invalidate(context.accountId, context.profileScopedKey("exam-rounds"))
+            invalidate(context.accountId, context.profileScopedKey(UniDiskCacheKeys.EXAM_ROUNDS))
         }
     }
 
     override suspend fun cancelExamRound(round: ExamRound): String {
         val context = activeContext()
         return context.backend { session, credentials -> exams.cancelExamRound(session, credentials, round) }.also {
-            invalidate(context.accountId, context.profileScopedKey("exam-rounds"))
+            invalidate(context.accountId, context.profileScopedKey(UniDiskCacheKeys.EXAM_ROUNDS))
         }
     }
 
     override suspend fun loadTaxes(forceRefresh: Boolean): Taxes =
-        cached("taxes", UniCachePolicies.Taxes, Taxes.serializer(), forceRefresh) { context ->
+        cached(UniDiskCacheKeys.TAXES, UniCachePolicies.Taxes, Taxes.serializer(), forceRefresh) { context ->
             context.backend { session, credentials -> taxes.loadTaxes(session, credentials) }
         }
 
     override suspend fun loadTaxDetail(invoiceId: String, forceRefresh: Boolean): TaxDetail =
         cached(
-            datasetCacheKey("tax-detail", invoiceId),
+            datasetCacheKey(UniDiskCacheKeys.TAX_DETAIL, invoiceId),
             UniCachePolicies.TaxDetail,
             TaxDetail.serializer(),
             forceRefresh,
@@ -284,7 +242,7 @@ class PortalUniGateway(
         }
 
     override suspend fun loadStudentDetails(forceRefresh: Boolean): StudentDetails =
-        cached("student-details-v2", UniCachePolicies.StudentDetails, StudentDetails.serializer(), forceRefresh) { context ->
+        cached(UniDiskCacheKeys.STUDENT_DETAILS, UniCachePolicies.StudentDetails, StudentDetails.serializer(), forceRefresh) { context ->
             context.backend { session, credentials -> profile.loadStudentDetails(session, credentials) }
         }
 
@@ -325,7 +283,7 @@ class PortalUniGateway(
 
     override suspend fun loadConnectedDevices(forceRefresh: Boolean): List<ConnectedDevice> =
         cached(
-            "connected-devices",
+            UniDiskCacheKeys.CONNECTED_DEVICES,
             UniCachePolicies.ConnectedDevices,
             ListSerializer(ConnectedDevice.serializer()),
             forceRefresh,
@@ -334,28 +292,20 @@ class PortalUniGateway(
     override suspend fun disconnectDevice(targetToken: String): String {
         val context = activeContext()
         return context.backend { session, credentials -> profile.disconnectDevice(session, credentials, targetToken) }.also {
-            invalidate(context.accountId, context.profileScopedKey("connected-devices"))
+            invalidate(context.accountId, context.profileScopedKey(UniDiskCacheKeys.CONNECTED_DEVICES))
         }
     }
 
     override suspend fun disconnectAllOtherDevices(): String {
         val context = activeContext()
         return context.backend { session, credentials -> profile.disconnectAllOtherDevices(session, credentials) }.also {
-            invalidate(context.accountId, context.profileScopedKey("connected-devices"))
+            invalidate(context.accountId, context.profileScopedKey(UniDiskCacheKeys.CONNECTED_DEVICES))
         }
     }
 
-    override suspend fun loadCloudPreferences(): com.anto426.unisdk.model.CloudPreferencesSnapshot =
-        activeContext().backend { session, credentials -> profile.loadCloudPreferences(session, credentials) }
-
-    override suspend fun saveCloudPreferences(
-        update: com.anto426.unisdk.model.CloudPreferencesUpdate,
-    ): com.anto426.unisdk.model.CloudPreferencesSaveResult =
-        activeContext().backend { session, credentials -> profile.saveCloudPreferences(session, credentials, update) }
-
     override suspend fun loadAttendanceHistory(forceRefresh: Boolean): List<AttendanceRecord> =
         cached(
-            "attendance",
+            UniDiskCacheKeys.ATTENDANCE,
             UniCachePolicies.Attendance,
             ListSerializer(AttendanceRecord.serializer()),
             forceRefresh,
@@ -379,7 +329,7 @@ class PortalUniGateway(
                 deviceAccuracyMeters = deviceAccuracyMeters,
             )
         }.also {
-            invalidate(context.accountId, context.profileScopedKey("attendance"))
+            invalidate(context.accountId, context.profileScopedKey(UniDiskCacheKeys.ATTENDANCE))
         }
     }
 
@@ -388,7 +338,7 @@ class PortalUniGateway(
 
     override fun streamUniversityNews(forceRefresh: Boolean): Flow<List<UniversityNews>> =
         cachedStream(
-            key = "university-news-v3",
+            key = UniDiskCacheKeys.UNIVERSITY_NEWS,
             policy = UniCachePolicies.News,
             serializer = ListSerializer(UniversityNews.serializer()),
             forceRefresh = forceRefresh,
@@ -405,7 +355,7 @@ class PortalUniGateway(
 
     override suspend fun loadUniversityContacts(forceRefresh: Boolean): List<UniversityContact> =
         cached(
-            "university-contacts-v2",
+            UniDiskCacheKeys.UNIVERSITY_CONTACTS,
             UniCachePolicies.Contacts,
             ListSerializer(UniversityContact.serializer()),
             forceRefresh,
@@ -424,7 +374,7 @@ class PortalUniGateway(
 
     override suspend fun loadSurveyCourses(forceRefresh: Boolean): List<SurveyCourse> =
         cached(
-            "survey-courses",
+            UniDiskCacheKeys.SURVEY_COURSES,
             UniCachePolicies.SurveyCourses,
             ListSerializer(SurveyCourse.serializer()),
             forceRefresh,
@@ -439,24 +389,16 @@ class PortalUniGateway(
     override suspend fun saveSurvey(courseId: String, request: SurveySaveRequest): String {
         val context = activeContext()
         return context.backend { session, credentials -> surveys.submit(session, credentials, courseId, request) }.also {
-            invalidate(context.accountId, context.profileScopedKey("survey-courses"))
+            invalidate(context.accountId, context.profileScopedKey(UniDiskCacheKeys.SURVEY_COURSES))
         }
     }
-
-    override suspend fun loadSurveyCompilationStatus(adCod: String, forceRefresh: Boolean): Boolean =
-        cached(
-            datasetCacheKey("survey-status", adCod),
-            UniCachePolicies.SurveyStatus,
-            Boolean.serializer(),
-            forceRefresh,
-        ) { context -> context.backend { session, credentials -> surveys.loadCompilationStatus(session, credentials, adCod) } }
 
     override suspend fun loadTransportData(forceRefresh: Boolean): TransportData =
         streamTransportData(forceRefresh).last()
 
     override fun streamTransportData(forceRefresh: Boolean): Flow<TransportData> =
         cachedStream(
-            key = "transport-data",
+            key = UniDiskCacheKeys.TRANSPORT_DATA,
             policy = UniCachePolicies.Transport,
             serializer = TransportData.serializer(),
             forceRefresh = forceRefresh,
@@ -541,311 +483,59 @@ class PortalUniGateway(
         }
 
     // ------------------------------------------------------------------------
-    // Sebina Library Operations (Integrated Opaque Handle Vault)
+    // Sebina Library Operations (delegated to PortalLibraryGateway)
     // ------------------------------------------------------------------------
 
-    override suspend fun searchLibraryBooks(query: String, page: Int): LibraryCatalogPage {
-        val context = activeContext()
-        val authSession = sessions.currentAuthenticatedLibrarySessionOrNull(
-            context.accountId,
-            context.sessionState.account.activeProfileId,
-        )
-        val sdkPage = if (authSession != null) {
-            withAuthenticatedLibrary(retryOnExpiry = true) { session -> searchBooks(session, query, page) }
-        } else {
-            sessions.withLibraryGuestSession { session -> searchBooks(session, query, page) }
-        }
-        return LibraryCatalogPage(
-            query = query,
-            books = sdkPage.books.map { book ->
-                LibraryTextParser.parseCatalogBook(book.id, book.title, book.description)
-            },
-            page = sdkPage.page,
-            total = sdkPage.total,
-        )
-    }
+    override suspend fun searchLibraryBooks(query: String, page: Int): LibraryCatalogPage =
+        libraryGateway.searchLibraryBooks(query, page)
 
-    override suspend fun loadLibraryBook(id: String): LibraryBookDetail {
-        val context = activeContext()
-        val existingAuth = sessions.currentAuthenticatedLibrarySessionOrNull(
-            context.accountId,
-            context.sessionState.account.activeProfileId,
-        )
-        var capturedSession: LibrarySession? = null
-        val sdkBook: LibraryBook = if (existingAuth != null) {
-            withAuthenticatedLibrary(retryOnExpiry = true) { session ->
-                capturedSession = session
-                loadBook(session, id)
-            }
-        } else {
-            sessions.withLibraryGuestSession { session ->
-                capturedSession = session
-                loadBook(session, id)
-            }
-        }
-        return mapAndRegisterBook(sdkBook, capturedSession!!)
-    }
+    override suspend fun loadLibraryBook(id: String): LibraryBookDetail =
+        libraryGateway.loadLibraryBook(id)
 
-    override suspend fun prepareLibraryBookRequest(bookId: String, actionId: String): LibraryBookLoanDraft {
-        val existing = libraryHandleLock.withLock { bookActions[actionId]?.value }
-            ?: throw UniSdkException(UniSdkErrorCode.LIBRARY_ACTION_INVALID)
-        var createdDraft: LibraryBookRequestDraft? = null
-        var draftSession: LibrarySession? = null
-        withAuthenticatedLibrary(retryOnExpiry = true) { session ->
-            val currentStored = libraryHandleLock.withLock { bookActions[actionId] }
-            val actionForSession = if (currentStored != null && currentStored.session === session) {
-                currentStored.value
-            } else {
-                val reloaded = loadBook(session, bookId)
-                mapAndRegisterBook(reloaded, session)
-                reloaded.actions.firstOrNull {
-                    it.libraryCode == existing.libraryCode &&
-                        it.movementType == existing.movementType &&
-                        it.label == existing.label
-                } ?: reloaded.actions.firstOrNull {
-                    it.libraryCode == existing.libraryCode && it.movementType == existing.movementType
-                } ?: throw UniSdkException(UniSdkErrorCode.LIBRARY_ACTION_INVALID)
-            }
-            createdDraft = prepareBookRequest(session, actionForSession)
-            draftSession = session
-        }
-        val token = libraryHandleLock.withLock {
-            val id = issueLibraryToken("draft")
-            bookDrafts[id] = OwnedLibraryHandle(draftSession!!, createdDraft!!)
-            id
-        }
-        return LibraryBookLoanDraft(draftId = token, description = createdDraft!!.description)
-    }
+    override suspend fun prepareLibraryBookRequest(bookId: String, actionId: String): LibraryBookLoanDraft =
+        libraryGateway.prepareLibraryBookRequest(bookId, actionId)
 
-    override suspend fun confirmLibraryBookRequest(draftId: String): LibraryLoanSubmissionResult {
-        val stored = libraryHandleLock.withLock { bookDrafts.remove(draftId) }
-            ?: throw UniSdkException(UniSdkErrorCode.LIBRARY_ACTION_INVALID)
-        val submission = withAuthenticatedLibrary(retryOnExpiry = false) { session ->
-            if (stored.session !== session) throw UniSdkException(UniSdkErrorCode.LIBRARY_SESSION_EXPIRED)
-            confirmBookRequest(session, stored.value, note = "")
-        }
-        return LibraryLoanSubmissionResult(
-            description = submission.description,
-            requiresVerification = submission.requiresVerification,
-        )
-    }
+    override suspend fun confirmLibraryBookRequest(draftId: String): LibraryLoanSubmissionResult =
+        libraryGateway.confirmLibraryBookRequest(draftId)
 
-    override suspend fun loadLibraryMovements(forceRefresh: Boolean): List<LibraryMovementItem> {
-        var owningSession: LibrarySession? = null
-        val list = withAuthenticatedLibrary(retryOnExpiry = true) { session ->
-            owningSession = session
-            loadBookMovements(session)
-        }
-        return libraryHandleLock.withLock {
-            movements.clear()
-            list.map { item ->
-                val token = if (item.canCancel || item.canRenew) {
-                    issueLibraryToken("mov").also { movements[it] = OwnedLibraryHandle(owningSession!!, item) }
-                } else {
-                    null
-                }
-                LibraryTextParser.parseMovement(
-                    id = item.id,
-                    rawDescription = item.description,
-                    canCancel = item.canCancel,
-                    canRenew = item.canRenew,
-                    actionToken = token,
-                )
-            }
-        }
-    }
+    override suspend fun loadLibraryMovements(forceRefresh: Boolean): List<LibraryMovementItem> =
+        libraryGateway.loadLibraryMovements()
 
-    override suspend fun cancelLibraryMovement(movementToken: String) {
-        val stored = libraryHandleLock.withLock { movements[movementToken] }
-            ?: throw UniSdkException(UniSdkErrorCode.LIBRARY_ACTION_INVALID)
-        withAuthenticatedLibrary(retryOnExpiry = false) { session ->
-            if (stored.session !== session) throw UniSdkException(UniSdkErrorCode.LIBRARY_SESSION_EXPIRED)
-            cancelBookRequest(session, stored.value)
-        }
-        libraryHandleLock.withLock { movements.remove(movementToken) }
-    }
+    override suspend fun cancelLibraryMovement(movementToken: String) =
+        libraryGateway.cancelLibraryMovement(movementToken)
 
-    override suspend fun renewLibraryMovement(movementToken: String): String {
-        val stored = libraryHandleLock.withLock { movements[movementToken] }
-            ?: throw UniSdkException(UniSdkErrorCode.LIBRARY_ACTION_INVALID)
-        return withAuthenticatedLibrary(retryOnExpiry = false) { session ->
-            if (stored.session !== session) throw UniSdkException(UniSdkErrorCode.LIBRARY_SESSION_EXPIRED)
-            renewBookLoan(session, stored.value)
-        }
-    }
+    override suspend fun renewLibraryMovement(movementToken: String): String =
+        libraryGateway.renewLibraryMovement(movementToken)
 
-    override suspend fun loadLibraryBookingOverview(): LibraryBookingOverview {
-        var owningSession: LibrarySession? = null
-        val ctx = withAuthenticatedLibrary(retryOnExpiry = true) { session ->
-            owningSession = session
-            loadBookingContext(session)
-        }
-        val contextId = libraryHandleLock.withLock {
-            bookingContexts.clear()
-            spaceBookings.clear()
-            val id = issueLibraryToken("ctx")
-            bookingContexts[id] = OwnedLibraryHandle(owningSession!!, ctx)
-            id
-        }
-        val mappedBookings = libraryHandleLock.withLock {
-            ctx.bookings.map { booking ->
-                val token = if (booking.canCancel) {
-                    issueLibraryToken("bkg").also { spaceBookings[it] = OwnedLibraryHandle(owningSession!!, booking) }
-                } else {
-                    null
-                }
-                LibraryTextParser.parseSpaceBooking(
-                    id = booking.id,
-                    rawDescription = booking.description,
-                    canCancel = booking.canCancel,
-                    bookingToken = token,
-                )
-            }
-        }
-        return LibraryBookingOverview(
-            contextId = contextId,
-            types = ctx.types.map { LibraryBookingOption(it.id, it.label) },
-            bookings = mappedBookings,
-        )
-    }
+    override suspend fun loadLibraryBookingOverview(): LibraryBookingOverview =
+        libraryGateway.loadLibraryBookingOverview()
 
-    override suspend fun loadLibraryResourceSelection(contextId: String, typeId: String): LibrarySpaceSelection {
-        val stored = libraryHandleLock.withLock { bookingContexts[contextId] }
-            ?: throw UniSdkException(UniSdkErrorCode.LIBRARY_SESSION_EXPIRED)
-        val selection = withAuthenticatedLibrary(retryOnExpiry = false) { session ->
-            if (stored.session !== session) throw UniSdkException(UniSdkErrorCode.LIBRARY_SESSION_EXPIRED)
-            loadResourceSelection(session, stored.value, typeId)
-        }
-        return LibrarySpaceSelection(
-            owners = selection.owners.map { LibraryBookingOption(it.id, it.label) },
-            resources = selection.resources.map { LibraryBookingOption(it.id, it.label) },
-        )
-    }
+    override suspend fun loadLibraryResourceSelection(contextId: String, typeId: String): LibrarySpaceSelection =
+        libraryGateway.loadLibraryResourceSelection(contextId, typeId)
 
-    override suspend fun loadLibraryResourcesForOwner(ownerId: String): List<LibraryBookingOption> {
-        val list = withAuthenticatedLibrary(retryOnExpiry = false) { session ->
-            loadResourcesForOwner(session, ownerId)
-        }
-        return list.map { LibraryBookingOption(it.id, it.label) }
-    }
+    override suspend fun loadLibraryResourcesForOwner(ownerId: String): List<LibraryBookingOption> =
+        libraryGateway.loadLibraryResourcesForOwner(ownerId)
 
     override suspend fun loadLibraryCalendar(
         contextId: String,
         resourceId: String,
         fromDate: LocalDate?,
         toDate: LocalDate?,
-    ): LibrarySpaceCalendar {
-        val stored = libraryHandleLock.withLock { bookingContexts[contextId] }
-            ?: throw UniSdkException(UniSdkErrorCode.LIBRARY_SESSION_EXPIRED)
-        var owningSession: LibrarySession? = null
-        val calendar = withAuthenticatedLibrary(retryOnExpiry = false) { session ->
-            if (stored.session !== session) throw UniSdkException(UniSdkErrorCode.LIBRARY_SESSION_EXPIRED)
-            owningSession = session
-            loadCalendar(session, stored.value, resourceId, fromDate, toDate)
-        }
-        return registerCalendar(owningSession!!, calendar, page = 1)
-    }
+    ): LibrarySpaceCalendar = libraryGateway.loadLibraryCalendar(contextId, resourceId, fromDate, toDate)
 
-    override suspend fun loadLibraryCalendarPage(calendarId: String, page: Int): LibrarySpaceCalendar {
-        val stored = libraryHandleLock.withLock { calendars[calendarId] }
-            ?: throw UniSdkException(UniSdkErrorCode.LIBRARY_ACTION_INVALID)
-        var owningSession: LibrarySession? = null
-        val nextCalendar = withAuthenticatedLibrary(retryOnExpiry = false) { session ->
-            if (stored.session !== session) throw UniSdkException(UniSdkErrorCode.LIBRARY_SESSION_EXPIRED)
-            owningSession = session
-            loadCalendarPage(session, stored.value.first, page)
-        }
-        return registerCalendar(owningSession!!, nextCalendar, page = page)
-    }
+    override suspend fun loadLibraryCalendarPage(calendarId: String, page: Int): LibrarySpaceCalendar =
+        libraryGateway.loadLibraryCalendarPage(calendarId, page)
 
     override suspend fun bookLibrarySpace(
         calendarId: String,
         slotIds: List<String>,
         note: String,
         deviceAddresses: Map<String, String>,
-    ): LibrarySpaceBookingOutcome {
-        val stored = libraryHandleLock.withLock { calendars[calendarId] }
-            ?: throw UniSdkException(UniSdkErrorCode.LIBRARY_ACTION_INVALID)
-        val (sdkCalendar, slotMap) = stored.value
-        val sdkSlots = slotIds.map { id ->
-            slotMap[id] ?: throw UniSdkException(UniSdkErrorCode.LIBRARY_ACTION_INVALID)
-        }
-        val sdkDeviceMap = buildMap<LibrarySlot, String> {
-            deviceAddresses.forEach { (slotId, addr) ->
-                slotMap[slotId]?.let { put(it, addr) }
-            }
-        }
-        val result = withAuthenticatedLibrary(retryOnExpiry = false) { session ->
-            if (stored.session !== session) throw UniSdkException(UniSdkErrorCode.LIBRARY_SESSION_EXPIRED)
-            bookResource(session, sdkCalendar, sdkSlots, note, sdkDeviceMap)
-        }
-        libraryHandleLock.withLock { calendars.remove(calendarId) }
-        return LibrarySpaceBookingOutcome(confirmed = result.confirmed, serverCode = result.serverCode)
-    }
+    ): LibrarySpaceBookingOutcome =
+        libraryGateway.bookLibrarySpace(calendarId, slotIds, note, deviceAddresses)
 
-    override suspend fun cancelLibrarySpaceBooking(bookingToken: String) {
-        val stored = libraryHandleLock.withLock { spaceBookings[bookingToken] }
-            ?: throw UniSdkException(UniSdkErrorCode.LIBRARY_ACTION_INVALID)
-        withAuthenticatedLibrary(retryOnExpiry = false) { session ->
-            if (stored.session !== session) throw UniSdkException(UniSdkErrorCode.LIBRARY_SESSION_EXPIRED)
-            cancelResourceBooking(session, stored.value)
-        }
-        libraryHandleLock.withLock { spaceBookings.remove(bookingToken) }
-    }
-
-    private suspend fun mapAndRegisterBook(sdkBook: LibraryBook, session: LibrarySession): LibraryBookDetail {
-        val mappedActions = libraryHandleLock.withLock {
-            if (bookActions.size > 120) bookActions.clear()
-            sdkBook.actions.map { action ->
-                val token = issueLibraryToken("act")
-                bookActions[token] = OwnedLibraryHandle(session, action)
-                LibraryBookCopyAction(
-                    actionId = token,
-                    label = action.label.ifBlank { action.movementType },
-                    libraryCode = action.libraryCode,
-                    branchName = LibraryTextParser.branchDisplayName(action.libraryCode),
-                    movementType = action.movementType,
-                )
-            }
-        }
-        return LibraryTextParser.parseBookDetail(
-            id = sdkBook.id,
-            title = sdkBook.title,
-            rawDescription = sdkBook.description,
-            actions = mappedActions,
-        )
-    }
-
-    private suspend fun registerCalendar(
-        session: LibrarySession,
-        calendar: LibraryCalendar,
-        page: Int,
-    ): LibrarySpaceCalendar {
-        val calId = issueLibraryToken("cal")
-        val slotMap = linkedMapOf<String, LibrarySlot>()
-        val mappedSlots = libraryHandleLock.withLock {
-            calendars.clear()
-            val mapped = calendar.slots.mapIndexed { index, slot ->
-                val slotId = "${calId}_s$index"
-                slotMap[slotId] = slot
-                LibraryTextParser.parseSlot(
-                    slotId = slotId,
-                    label = slot.label,
-                    rawDescription = slot.description,
-                    requiresDeviceAddress = slot.requiresDeviceAddress,
-                )
-            }
-            calendars[calId] = OwnedLibraryHandle(session, calendar to slotMap)
-            mapped
-        }
-        return LibrarySpaceCalendar(
-            calendarId = calId,
-            resourceId = calendar.resourceId,
-            page = page,
-            description = calendar.description,
-            slots = mappedSlots,
-        )
-    }
+    override suspend fun cancelLibrarySpaceBooking(bookingToken: String) =
+        libraryGateway.cancelLibrarySpaceBooking(bookingToken)
 
     // ------------------------------------------------------------------------
     // Encrypted Disk Cache Primitives (Zeroing ByteArray Buffers)
@@ -858,7 +548,7 @@ class PortalUniGateway(
     }
 
     private suspend fun markTransportSnapshotStale(context: ActiveAccountContext, removedBookingId: String? = null) {
-        val key = context.profileScopedKey("transport-data")
+        val key = context.profileScopedKey(UniDiskCacheKeys.TRANSPORT_DATA)
         requestLock(context.accountId, key).withLock {
             ensureCurrent(context)
             val cached = readEntry(context.accountId, key, TransportData.serializer()) ?: return@withLock
@@ -876,6 +566,56 @@ class PortalUniGateway(
         }
     }
 
+    private suspend fun <T> readCachedForRequest(
+        context: ActiveAccountContext,
+        scopedKey: String,
+        serializer: KSerializer<T>,
+    ): CachedValue<T>? {
+        ensureCurrent(context)
+        val cached = try {
+            readEntry(context.accountId, scopedKey, serializer)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+        ensureCurrent(context)
+        return cached
+    }
+
+    private fun CachedValue<*>.isFreshFor(
+        policy: UniCachePolicy,
+        forceRefresh: Boolean,
+        requestStartedAt: Long,
+    ): Boolean = nowMillis() - savedAtMillis in 0 until policy.maxAgeMillis &&
+        (!forceRefresh || savedAtMillis > requestStartedAt)
+
+    private suspend fun <T> persistCachedResult(
+        context: ActiveAccountContext,
+        scopedKey: String,
+        serializer: KSerializer<T>,
+        previous: T?,
+        value: T,
+        requirePersistence: Boolean,
+        onSaved: suspend (ActiveAccountContext, T?, T) -> Unit,
+    ) {
+        var saved = false
+        try {
+            writeEntry(context.accountId, scopedKey, serializer, value)
+            saved = true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (requirePersistence) throw error
+        }
+        if (saved) {
+            try { onSaved(context, previous, value) }
+            catch (error: CancellationException) { throw error }
+            catch (_: Exception) {}
+        }
+        ensureCurrent(context)
+    }
+
     private suspend fun <T> cached(
         key: String,
         policy: UniCachePolicy,
@@ -888,38 +628,17 @@ class PortalUniGateway(
     ): T {
         val requestStartedAt = nowMillis()
         val context = activeContext()
-        val accountId = context.accountId
         val scopedKey = context.profileScopedKey(key)
-        return requestLock(accountId, scopedKey).withLock {
-            ensureCurrent(context)
-            val cached = try { readEntry(accountId, scopedKey, serializer) }
-                catch (error: CancellationException) { throw error }
-                catch (_: Exception) { null }
-            ensureCurrent(context)
-            if (cached != null && nowMillis() - cached.savedAtMillis in 0 until policy.maxAgeMillis &&
-                (!forceRefresh || cached.savedAtMillis > requestStartedAt)
-            ) {
+        return requestLock(context.accountId, scopedKey).withLock {
+            val cached = readCachedForRequest(context, scopedKey, serializer)
+            if (cached != null && cached.isFreshFor(policy, forceRefresh, requestStartedAt)) {
                 return@withLock cached.value
             }
             try {
                 val rawValue = fetch(context)
                 ensureCurrent(context)
                 val value = mergeWithCached(cached?.value, rawValue)
-                var saved = false
-                try {
-                    writeEntry(accountId, scopedKey, serializer, value)
-                    saved = true
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    if (requirePersistence) throw error
-                }
-                if (saved) {
-                    try { onSaved(context, cached?.value, value) }
-                    catch (error: CancellationException) { throw error }
-                    catch (_: Exception) {}
-                }
-                ensureCurrent(context)
+                persistCachedResult(context, scopedKey, serializer, cached?.value, value, requirePersistence, onSaved)
                 value
             } catch (error: CancellationException) {
                 throw error
@@ -943,17 +662,10 @@ class PortalUniGateway(
     ): Flow<T> = flow {
         val requestStartedAt = nowMillis()
         val context = activeContext()
-        val accountId = context.accountId
         val scopedKey = context.profileScopedKey(key)
-        requestLock(accountId, scopedKey).withLock {
-            ensureCurrent(context)
-            val cached = try { readEntry(accountId, scopedKey, serializer) }
-                catch (error: CancellationException) { throw error }
-                catch (_: Exception) { null }
-            ensureCurrent(context)
-            if (cached != null && nowMillis() - cached.savedAtMillis in 0 until policy.maxAgeMillis &&
-                (!forceRefresh || cached.savedAtMillis > requestStartedAt)
-            ) {
+        requestLock(context.accountId, scopedKey).withLock {
+            val cached = readCachedForRequest(context, scopedKey, serializer)
+            if (cached != null && cached.isFreshFor(policy, forceRefresh, requestStartedAt)) {
                 emit(cached.value)
                 return@withLock
             }
@@ -969,7 +681,7 @@ class PortalUniGateway(
                     emittedAnyFromNetwork = true
                     try {
                         writeEntry(
-                            accountId = accountId,
+                            accountId = context.accountId,
                             key = scopedKey,
                             serializer = serializer,
                             value = merged,
@@ -986,21 +698,7 @@ class PortalUniGateway(
                 val finalRaw = lastRawNetwork
                 if (finalRaw != null) {
                     val finalValue = mergeFinal(cached?.value, finalRaw)
-                    var saved = false
-                    try {
-                        writeEntry(accountId, scopedKey, serializer, finalValue)
-                        saved = true
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: Exception) {
-                        if (requirePersistence) throw error
-                    }
-                    if (saved) {
-                        try { onSaved(context, cached?.value, finalValue) }
-                        catch (error: CancellationException) { throw error }
-                        catch (_: Exception) {}
-                    }
-                    ensureCurrent(context)
+                    persistCachedResult(context, scopedKey, serializer, cached?.value, finalValue, requirePersistence, onSaved)
                     if (finalValue != latestMerged) {
                         emit(finalValue)
                     }
@@ -1032,16 +730,16 @@ class PortalUniGateway(
         } catch (error: CancellationException) {
             throw error
         } catch (_: SecureStorageCorruptedException) {
-            runCatching { accounts.removeCachedData(accountId, key) }
+            runSuspendCatching { accounts.removeCachedData(accountId, key) }
             return null
         } catch (_: SecureStorageDecodingException) {
-            runCatching { accounts.removeCachedData(accountId, key) }
+            runSuspendCatching { accounts.removeCachedData(accountId, key) }
             return null
         } ?: return null
         return try {
             val envelope = json.decodeFromString<CacheEnvelope>(bytes.decodeToString(throwOnInvalidSequence = true))
             if (envelope.schemaVersion != CACHE_SCHEMA_VERSION) {
-                runCatching { accounts.removeCachedData(accountId, key) }
+                runSuspendCatching { accounts.removeCachedData(accountId, key) }
                 savedAtGuard.withLock { savedAtByKey.remove("$accountId|$key") }
                 return null
             }
@@ -1050,13 +748,13 @@ class PortalUniGateway(
         } catch (error: CancellationException) {
             throw error
         } catch (_: SerializationException) {
-            runCatching { accounts.removeCachedData(accountId, key) }
+            runSuspendCatching { accounts.removeCachedData(accountId, key) }
             null
         } catch (_: CharacterCodingException) {
-            runCatching { accounts.removeCachedData(accountId, key) }
+            runSuspendCatching { accounts.removeCachedData(accountId, key) }
             null
         } catch (_: IllegalArgumentException) {
-            runCatching { accounts.removeCachedData(accountId, key) }
+            runSuspendCatching { accounts.removeCachedData(accountId, key) }
             null
         } finally {
             bytes.fill(0)

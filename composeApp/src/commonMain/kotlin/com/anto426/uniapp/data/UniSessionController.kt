@@ -36,7 +36,6 @@ import com.anto426.unisdk.session.UniCredentials
 import com.anto426.unisdk.session.UniSession
 import com.anto426.unisdk.session.UniSessionTicket
 import com.anto426.unisdk.session.UniUserProfile
-import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -178,7 +177,7 @@ class UniSessionController internal constructor(
                 ?: return@withLock PasswordUnlockResult.Invalid
             if (password.isEmpty() || password.length > 128) return@withLock PasswordUnlockResult.Invalid
             val scope = LocalDataScope.Account(requirement.account.accountId)
-            val now = Clock.System.now().toEpochMilliseconds()
+            val now = nowMillis()
             if (now < localDataStore.read(scope, UniAppDataKeys.PasswordRetryAfter)) {
                 return@withLock PasswordUnlockResult.RetryLater
             }
@@ -260,7 +259,7 @@ class UniSessionController internal constructor(
                     if (mutableState.value == AppSessionState.Authenticating) {
                         mutableState.value = AppSessionState.SignedOut()
                     }
-                    runCatching { prepareNotificationOwner(null) }
+                    runSuspendCatching { prepareNotificationOwner(null) }
                 }
                 throw error
             }
@@ -299,7 +298,7 @@ class UniSessionController internal constructor(
             } catch (error: Throwable) {
                 mutableState.value = current?.let(AppSessionState::Authenticated) ?: AppSessionState.SignedOut()
                 withContext(NonCancellable) {
-                    runCatching { prepareNotificationOwner(current?.accountId) }
+                    runSuspendCatching { prepareNotificationOwner(current?.accountId) }
                 }
                 throw error
             }
@@ -308,7 +307,7 @@ class UniSessionController internal constructor(
     private suspend fun activateStoredAccount(accountId: String): AppSessionState {
         val account = accountStore.snapshot().accounts.first { it.accountId == accountId }
         val next = if (DemoAccount.isDemo(account)) {
-            runCatching { closeActiveSessionLocked() }
+            runSuspendCatching { closeActiveSessionLocked() }
             accountStore.setActiveAccount(accountId)
             AppSessionState.Authenticated(refreshDemoProfileLocked(account))
         } else resumeAccountLocked(account)
@@ -338,8 +337,8 @@ class UniSessionController internal constructor(
 
     suspend fun signOut() {
         lock.withLock {
-            runCatching { prepareNotificationOwner(null) }
-            runCatching { closeActiveSessionLocked() }
+            runSuspendCatching { prepareNotificationOwner(null) }
+            runSuspendCatching { closeActiveSessionLocked() }
             accountStore.setActiveAccount(null)
             mutableState.value = AppSessionState.SignedOut()
         }
@@ -428,18 +427,18 @@ class UniSessionController internal constructor(
             val liveSession = current.session
             if (liveSession != null) {
                 val revoked = withTimeoutOrNull(8_000L) {
-                    runCatching { client.auth.revokeSession(liveSession) }.isSuccess
+                    runSuspendCatching { client.auth.revokeSession(liveSession) }.isSuccess
                 } == true
                 if (!revoked) {
-                    runCatching { client.auth.closeSession(liveSession) }
+                    runSuspendCatching { client.auth.closeSession(liveSession) }
                 }
                 return
             }
         }
-        val storedTicket = runCatching { accountStore.loadSessionTicket(accountId) }.getOrNull()
+        val storedTicket = runSuspendCatching { accountStore.loadSessionTicket(accountId) }.getOrNull()
         if (storedTicket != null) {
             withTimeoutOrNull(8_000L) {
-                runCatching { client.auth.revokeSessionTicket(storedTicket) }
+                runSuspendCatching { client.auth.revokeSessionTicket(storedTicket) }
             }
         }
         closeLibrarySessionForOwner(accountId)
@@ -463,21 +462,21 @@ class UniSessionController internal constructor(
             }
             is AuthenticationResult.Authenticated -> {
                 if (!result.profile.matchesSelectedCareer(selectedCareer)) {
-                    runCatching { client.auth.closeSession(result.session) }
+                    runSuspendCatching { client.auth.closeSession(result.session) }
                     error(readAppString(Res.string.msg_il_portale_non_ha_attivato_il_profilo_selezionato))
                 }
                 val profile = result.profile.withProfileCatalog(pendingProfileCatalog, selectedCareer)
                 val account = try {
                     accountStore.persistAuthenticatedAccount(credentials, profile, result.ticket, preferredAccountId)
                 } catch (error: Throwable) {
-                    runCatching { client.auth.closeSession(result.session) }
+                    runSuspendCatching { client.auth.closeSession(result.session) }
                     throw error
                 }
                 pendingProfileCatalog = emptyList()
                 pendingProfileUsername = null
                 mutableAccountsRevision.value += 1
                 if (requiresBiometricUnlock(account.accountId)) {
-                    runCatching { client.auth.closeSession(result.session) }
+                    runSuspendCatching { client.auth.closeSession(result.session) }
                     AppSessionState.UnlockRequired(account)
                 } else {
                     installSessionLocked(ActiveSessionContext(account, profile, result.session))
@@ -523,7 +522,7 @@ class UniSessionController internal constructor(
                             (account.activeProfileId != null && selected == null) ||
                             !result.profile.matchesSelectedCareer(selected)
                         ) {
-                            runCatching { client.auth.closeSession(result.session) }
+                            runSuspendCatching { client.auth.closeSession(result.session) }
                             accountStore.clearSessionTicket(account.accountId)
                             return@withCredentials reauthenticationState(account)
                         }
@@ -533,7 +532,7 @@ class UniSessionController internal constructor(
                                 accountStore.setActiveAccount(account.accountId)
                             }
                         } catch (error: Throwable) {
-                            runCatching { client.auth.closeSession(result.session) }
+                            runSuspendCatching { client.auth.closeSession(result.session) }
                             throw error
                         }
                         installSessionLocked(ActiveSessionContext(updated, profile, result.session))
@@ -578,7 +577,7 @@ class UniSessionController internal constructor(
             if (authenticated.profile.id != account.serverUserId ||
                 !authenticated.profile.matchesSelectedCareer(selected)
             ) {
-                runCatching { client.auth.closeSession(authenticated.session) }
+                runSuspendCatching { client.auth.closeSession(authenticated.session) }
                 error(readAppString(Res.string.msg_il_portale_ha_restituito_una_carriera_diversa))
             }
             val profile = authenticated.profile.withProfileCatalog(
@@ -588,7 +587,7 @@ class UniSessionController internal constructor(
             val updated = try {
                 accountStore.updateSession(account.accountId, profile, authenticated.ticket)
             } catch (error: Throwable) {
-                runCatching { client.auth.closeSession(authenticated.session) }
+                runSuspendCatching { client.auth.closeSession(authenticated.session) }
                 throw error
             }
             installSessionLocked(ActiveSessionContext(updated, profile, authenticated.session))
@@ -603,7 +602,7 @@ class UniSessionController internal constructor(
         val owner = lock.withLock {
             activeSession?.takeIf { it.session === session }
         } ?: return
-        runCatching {
+        runSuspendCatching {
             accountStore.updateSession(owner.account.accountId, owner.profile, ticket)
         }
     }
@@ -611,8 +610,8 @@ class UniSessionController internal constructor(
     private suspend fun syncSessionTicketBeforeClose(context: ActiveSessionContext) {
         val liveSession = context.session ?: return
         if (DemoAccount.isDemo(context.account)) return
-        val latestTicket = runCatching { client.auth.exportTicket(liveSession) }.getOrNull() ?: return
-        runCatching {
+        val latestTicket = runSuspendCatching { client.auth.exportTicket(liveSession) }.getOrNull() ?: return
+        runSuspendCatching {
             accountStore.updateSession(context.account.accountId, context.profile, latestTicket)
         }
     }
@@ -629,7 +628,7 @@ class UniSessionController internal constructor(
             val previousLive = previous.session
             if (previousLive != null && previousLive !== next.session) {
                 syncSessionTicketBeforeClose(previous)
-                runCatching { client.auth.closeSession(previousLive) }
+                runSuspendCatching { client.auth.closeSession(previousLive) }
             }
         }
     }
@@ -653,12 +652,12 @@ class UniSessionController internal constructor(
             val lib = activeLibrarySession
             if (lib != null && (accountId == null || lib.accountId == accountId)) {
                 activeLibrarySession = null
-                runCatching { client.library.closeSession(lib.session) }
+                runSuspendCatching { client.library.closeSession(lib.session) }
             }
             if (accountId == null) {
                 val guest = guestLibrarySession
                 guestLibrarySession = null
-                if (guest != null) runCatching { client.library.closeSession(guest) }
+                if (guest != null) runSuspendCatching { client.library.closeSession(guest) }
             }
         }
     }
@@ -735,7 +734,7 @@ class UniSessionController internal constructor(
                                 (current.account.activeProfileId != null && selected == null) ||
                                 !resumed.profile.matchesSelectedCareer(selected)
                             ) {
-                                runCatching { client.auth.closeSession(resumed.session) }
+                                runSuspendCatching { client.auth.closeSession(resumed.session) }
                                 forgetInactiveSession(current)
                                 throw UniSdkException(UniSdkErrorCode.SESSION_EXPIRED_LOGIN_AGAIN)
                             }
@@ -744,13 +743,13 @@ class UniSessionController internal constructor(
                             try {
                                 accountStore.updateSession(accountId, profile, resumed.ticket)
                             } catch (error: Throwable) {
-                                runCatching { client.auth.closeSession(resumed.session) }
+                                runSuspendCatching { client.auth.closeSession(resumed.session) }
                                 throw error
                             }
                             lock.withLock {
                                 if (activeSession !== current || mutableState.value !is AppSessionState.Authenticated) {
                                     withContext(NonCancellable) {
-                                        runCatching { client.auth.closeSession(resumed.session) }
+                                        runSuspendCatching { client.auth.closeSession(resumed.session) }
                                     }
                                     throw CancellationException("The account or career changed while resuming session")
                                 }
@@ -858,7 +857,7 @@ class UniSessionController internal constructor(
                 throw error
             }
             guestLibrarySession = null
-            runCatching { client.library.closeSession(session) }
+            runSuspendCatching { client.library.closeSession(session) }
             val fresh = client.library.openGuestSession().also { guestLibrarySession = it }
             client.library.block(fresh)
         }
@@ -876,7 +875,7 @@ class UniSessionController internal constructor(
                 val previous = activeLibrarySession
                 if (previous != null) {
                     activeLibrarySession = null
-                    runCatching { client.library.closeSession(previous.session) }
+                    runSuspendCatching { client.library.closeSession(previous.session) }
                 }
                 return accountStore.withCredentials(accountId) { credentials ->
                     client.library.openSession(credentials)
@@ -899,7 +898,7 @@ class UniSessionController internal constructor(
                     throw error
                 }
                 activeLibrarySession = null
-                runCatching { client.library.closeSession(current) }
+                runSuspendCatching { client.library.closeSession(current) }
                 if (!retryOnExpiry) throw error
                 val fresh = openFresh()
                 client.library.block(fresh)
@@ -939,8 +938,8 @@ class UniSessionController internal constructor(
         lock.withLock {
             pendingProfileCatalog = emptyList()
             pendingProfileUsername = null
-            runCatching { closeActiveSessionLocked() }
-            runCatching { closeLibrarySessionForOwner(null) }
+            runSuspendCatching { closeActiveSessionLocked() }
+            runSuspendCatching { closeLibrarySessionForOwner(null) }
         }
     }
 
@@ -957,114 +956,4 @@ class UniSessionController internal constructor(
         const val ONLINE_RESUME_TIMEOUT_MILLIS = 10_000L
         const val OFFLINE_RESUME_COOLDOWN_MILLIS = 2_000L
     }
-}
-
-private data class ActiveSessionContext(
-    val account: UniAccountSummary,
-    val profile: UniUserProfile,
-    val session: UniSession?,
-    val offlineFailureAtMillis: Long? = null,
-    val lastOfflineError: UniSdkException? = null,
-)
-
-private data class LibrarySessionContext(
-    val accountId: String,
-    val profileId: String?,
-    val session: LibrarySession,
-)
-
-private fun UniSdkException.rejectsPrimarySession(): Boolean =
-    when (errorCode) {
-        UniSdkErrorCode.SESSION_INVALID,
-        UniSdkErrorCode.SESSION_EXPIRED_LOGIN_AGAIN,
-        UniSdkErrorCode.PASSWORD_INVALID,
-        UniSdkErrorCode.AUTH_INVALID_CREDENTIALS,
-        UniSdkErrorCode.ACCOUNT_INVALID,
-        -> true
-        else -> false
-    }
-
-private fun Throwable.isRecoverableOfflineResumeError(): Boolean {
-    if (this is IOException) return true
-    val code = uniSdkErrorCode() ?: return false
-    return when (code) {
-        UniSdkErrorCode.NETWORK_REQUEST_FAILED,
-        UniSdkErrorCode.NETWORK_TIMEOUT,
-        UniSdkErrorCode.NETWORK_HTTP_ERROR,
-        UniSdkErrorCode.REMOTE_REQUEST_FAILED,
-        UniSdkErrorCode.APP_BACKEND_UNAVAILABLE,
-        UniSdkErrorCode.CINECA_UNAVAILABLE,
-        UniSdkErrorCode.CINECA_REQUEST_FAILED,
-        UniSdkErrorCode.SERVICE_UNAVAILABLE,
-        UniSdkErrorCode.SESSION_NOT_AVAILABLE,
-        UniSdkErrorCode.SYNC_ERROR,
-        UniSdkErrorCode.FEATURE_LOAD_TIMEOUT,
-        -> true
-        else -> false
-    }
-}
-
-private fun Throwable.asOfflineSdkException(): UniSdkException =
-    (this as? UniSdkException)
-        ?: UniSdkException(uniSdkErrorCode() ?: UniSdkErrorCode.NETWORK_REQUEST_FAILED, this)
-
-private fun UniAccountSummary.toSdkUserProfile(): UniUserProfile =
-    UniUserProfile(
-        id = serverUserId,
-        displayName = displayName,
-        degreeName = degreeName,
-        matricola = matricola,
-        email = email,
-        photoUrl = photoUrl,
-        isGuest = isGuest,
-        activeProfileId = activeProfileId,
-        profiles = profiles.map { profile ->
-            UniCareerProfile(
-                profileId = profile.profileId,
-                displayName = profile.displayName,
-                degreeName = profile.degreeName,
-                matricola = profile.matricola,
-                matId = profile.matId,
-                stuId = profile.stuId,
-                anaId = profile.anaId,
-                cdsId = profile.cdsId,
-                dipId = profile.dipId,
-                departmentName = profile.departmentName,
-                teacherId = profile.teacherId,
-                type = profile.type.toSdkCareerType(),
-            )
-        },
-        activeProfileType = activeProfileType.toSdkCareerType(),
-    )
-
-internal fun UniUserProfile.matchesSelectedCareer(selected: LoginCareerOption?): Boolean =
-    selected == null || activeProfileId == selected.profileId
-
-private fun UniUserProfile.withProfileCatalog(
-    catalog: List<LoginCareerOption>,
-    selected: LoginCareerOption?,
-): UniUserProfile {
-    if (catalog.isEmpty()) return this
-    val profiles = catalog.map { option ->
-        UniCareerProfile(
-            profileId = option.profileId,
-            displayName = option.displayName,
-            degreeName = option.degreeName,
-            matricola = option.matricola,
-            matId = option.matId,
-            stuId = option.stuId,
-            anaId = option.anaId,
-            cdsId = option.cdsId,
-            dipId = option.dipId,
-            departmentName = option.departmentName,
-            teacherId = option.teacherId,
-            type = option.type,
-        )
-    }
-    val activeId = selected?.profileId ?: activeProfileId
-    return copy(
-        activeProfileId = activeId,
-        profiles = profiles,
-        activeProfileType = profiles.firstOrNull { it.profileId == activeId }?.type ?: activeProfileType,
-    )
 }

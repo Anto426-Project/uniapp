@@ -4,6 +4,7 @@ import com.anto426.securestorage.SecureStorageCorruptedException
 import com.anto426.securestorage.SecureStorageDecodingException
 import com.anto426.securestorage.SecureStorageJson
 import com.anto426.uniapp.account.storage.UniAccountStore
+import com.anto426.uniapp.data.runSuspendCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -177,10 +178,10 @@ internal class EncryptedUniLocalDataStore(
         } catch (error: CancellationException) {
             throw error
         } catch (_: SecureStorageCorruptedException) {
-            runCatching { removeBytes(scope, rawKey) }
+            runSuspendCatching { removeBytes(scope, rawKey) }
             return key.defaultValue
         } catch (_: SecureStorageDecodingException) {
-            runCatching { removeBytes(scope, rawKey) }
+            runSuspendCatching { removeBytes(scope, rawKey) }
             return key.defaultValue
         } ?: return key.defaultValue
         return try {
@@ -188,13 +189,13 @@ internal class EncryptedUniLocalDataStore(
         } catch (error: CancellationException) {
             throw error
         } catch (_: SerializationException) {
-            runCatching { removeBytes(scope, rawKey) }
+            runSuspendCatching { removeBytes(scope, rawKey) }
             key.defaultValue
         } catch (_: CharacterCodingException) {
-            runCatching { removeBytes(scope, rawKey) }
+            runSuspendCatching { removeBytes(scope, rawKey) }
             key.defaultValue
         } catch (_: IllegalArgumentException) {
-            runCatching { removeBytes(scope, rawKey) }
+            runSuspendCatching { removeBytes(scope, rawKey) }
             key.defaultValue
         } finally {
             bytes.fill(0)

@@ -23,9 +23,7 @@ import com.anto426.uniapp.data.contract.ResolvedCourseDetail
 import com.anto426.uniapp.data.contract.TripBookingOutcome
 import com.anto426.uniapp.data.contract.TripBookingRequest
 import com.anto426.uniapp.data.contract.UniAcademicContract
-import com.anto426.uniapp.data.contract.UniAccountContract
 import com.anto426.uniapp.data.contract.UniAttendanceContract
-import com.anto426.uniapp.data.contract.UniDevicesContract
 import com.anto426.uniapp.data.contract.UniExamsContract
 import com.anto426.uniapp.data.contract.UniIdentityContract
 import com.anto426.uniapp.data.contract.UniProfessorContract
@@ -34,7 +32,6 @@ import com.anto426.uniapp.data.contract.UniTaxesContract
 import com.anto426.uniapp.data.contract.UniTransportContract
 import com.anto426.uniapp.data.contract.buildAcademicContract
 import com.anto426.uniapp.data.contract.buildAttendanceContract
-import com.anto426.uniapp.data.contract.buildDevicesContract
 import com.anto426.uniapp.data.contract.buildExamsContract
 import com.anto426.uniapp.data.contract.buildIdentityContract
 import com.anto426.uniapp.data.contract.buildProfessorContract
@@ -49,12 +46,10 @@ import com.anto426.uniapp.data.contract.toContacts
 import com.anto426.uniapp.data.contract.toQuestionnaireForm
 import com.anto426.uniapp.data.contract.toSdkRequest
 import com.anto426.uniapp.data.contract.toTripBookingOutcome
-import com.anto426.uniapp.didactics.data.GradeSimulationRepository
 import com.anto426.uniapp.security.biometric.BiometricAuthenticator
 import com.anto426.uniapp.session.model.AppSessionState
 import com.anto426.uniapp.updates.model.AppUpdateState
 import com.anto426.uniapp.updates.model.InstalledAppBuild
-import com.anto426.uniapp.updates.model.UniAppModuleBuildInfo
 import com.anto426.uniapp.updates.model.UniAppUpdateManifest
 import com.anto426.unisdk.model.AppUpdateInfo
 import com.anto426.unisdk.model.CareerType
@@ -119,7 +114,6 @@ class UniSessionDomain internal constructor(
 
 class UniDidacticsDomain internal constructor(
     val engine: UniCacheEngine,
-    private val simulations: GradeSimulationRepository? = null,
 ) {
     val portrait: StateFlow<ByteArray?> get() = engine.portrait
 
@@ -164,15 +158,11 @@ class UniDidacticsDomain internal constructor(
         selectedAnswers: Map<String, Set<String>>,
         freeTextAnswers: Map<String, String>,
     ): com.anto426.unisdk.model.SurveySaveRequest {
-        val details = engine.loadStudentDetails()
-        val studentId = listOfNotNull(details.stuId, details.matId, details.matricola)
-            .firstOrNull { it.isNotBlank() }
-            ?: error(getString(Res.string.msg_identificativo_studente_non_disponibile))
         val questCompId = form.questCompId?.takeIf(String::isNotBlank)
             ?: error(getString(Res.string.msg_identificativo_questionario_non_disponibile))
         val userCompId = form.userCompId?.takeIf(String::isNotBlank) ?: questCompId
         return buildSurveySaveRequest(
-            studentId = studentId,
+            studentId = "",
             userCompId = userCompId,
             questCompId = questCompId,
             form = form,
@@ -348,29 +338,7 @@ class UniSystemDomain internal constructor(
 
     fun bugReportUrl(): String = ProjectInfo.bugReportUrl()
 
-    fun currentInstalledBuild(): InstalledAppBuild {
-        val info = AppInfoProvider.current
-        return InstalledAppBuild(
-            versionName = info.versionName,
-            versionCode = info.versionCode,
-            isDebuggable = info.isDebuggable,
-            applicationId = info.applicationId,
-            name = info.name,
-            platform = info.platform,
-            osVersion = info.osVersion,
-            deviceModel = info.deviceModel,
-            sourceRevision = info.sourceRevision,
-            appStoreUrl = info.appStoreUrl,
-            modules = info.modules.map {
-                UniAppModuleBuildInfo(
-                    name = it.name,
-                    version = it.version,
-                    revision = it.revision,
-                    hasLocalChanges = it.hasLocalChanges,
-                )
-            },
-        )
-    }
+    fun currentInstalledBuild(): InstalledAppBuild = AppInfoProvider.current
 
     suspend fun startUpdate(): Boolean =
         updateManager?.startUpdate() ?: false
@@ -383,13 +351,12 @@ class UniSystemDomain internal constructor(
 class UniRepository internal constructor(
     val engine: UniCacheEngine,
     sessionController: UniSessionController? = null,
-    simulations: GradeSimulationRepository? = null,
     updateManager: UniUpdateManager? = null,
     projectManager: UniProjectManager? = null,
 ) : UniGateway by engine {
     val generation: Long get() = engine.generation
     val session: UniSessionDomain? = sessionController?.let(::UniSessionDomain)
-    val didactics: UniDidacticsDomain = UniDidacticsDomain(engine, simulations)
+    val didactics: UniDidacticsDomain = UniDidacticsDomain(engine)
     val transport: UniTransportDomain = UniTransportDomain(engine)
     val library: UniLibraryDomain = UniLibraryDomain(engine)
     val services: UniServicesDomain = UniServicesDomain(engine)
@@ -402,20 +369,18 @@ class UniRepository internal constructor(
 internal fun UniGateway.asUniRepository(
     scope: CoroutineScope,
     sessionController: UniSessionController? = null,
-    simulations: GradeSimulationRepository? = null,
     updateManager: UniUpdateManager? = null,
     projectManager: UniProjectManager? = null,
 ): UniRepository =
     this as? UniRepository ?: UniRepository(
         engine = this.sharedEngine(scope),
         sessionController = sessionController,
-        simulations = simulations,
         updateManager = updateManager,
         projectManager = projectManager,
     )
 
 // ============================================================================
-// 3. UniDataSnapshot -> UniAccountContract Projections
+// 3. UniDataSnapshot -> Feature Contract Projections
 // ============================================================================
 
 internal fun UniDataSnapshot.identityContract(
@@ -501,14 +466,6 @@ internal fun UniDataSnapshot.transportContract(
     (if (requireTransport) require(UniDatasets.Transport) else value(UniDatasets.Transport))
         ?.let(::buildTransportContract)
         ?: UniTransportContract()
-
-internal fun UniDataSnapshot.devicesContract(): UniDevicesContract {
-    val state = state(UniDatasets.Devices)
-    return buildDevicesContract(
-        devices = state.value.orEmpty(),
-        hasError = state.error != null,
-    )
-}
 
 // ============================================================================
 // 4. Session Login Profile Mapping

@@ -60,7 +60,6 @@ class UniAppRuntime internal constructor(
     internal val defaultRepository = UniRepository(
         engine = UniCacheEngine(defaultGateway, dataScope),
         sessionController = sessionController,
-        simulations = gradeSimulations,
         updateManager = updateController,
         projectManager = projectData,
     )
@@ -147,7 +146,6 @@ class UniAppRuntime internal constructor(
             UniRepository(
                 engine = engine,
                 sessionController = sessionController,
-                simulations = gradeSimulations,
                 updateManager = updateController,
                 projectManager = projectData,
             ).also { repo ->

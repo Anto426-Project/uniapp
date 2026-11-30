@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.anto426.uniapp.data.local.LocalDataScope
 import com.anto426.uniapp.data.local.UniAppDataKeys
 import com.anto426.uniapp.data.local.UniLocalDataStore
+import com.anto426.uniapp.data.runSuspendCatching
 import com.anto426.uniapp.feedback.runtime.AppToastSink
 import com.anto426.uniapp.feedback.runtime.error
 import com.anto426.uniapp.feedback.runtime.success
@@ -35,7 +36,6 @@ class LanguageViewModel(
             ),
         )
     val uiState: StateFlow<LanguageUiState> = mutableUiState.asStateFlow()
-    var onLanguageChanged: ((String) -> Unit)? = null
 
     init {
         viewModelScope.launch {
@@ -60,7 +60,6 @@ class LanguageViewModel(
         if (mutableUiState.value.languages.none { it.code == code }) return
         val previous = mutableUiState.value.selectedLanguageCode
         selectLanguageLocally(code)
-        onLanguageChanged?.invoke(code)
         viewModelScope.launch {
             try {
                 localDataStore.write(LocalDataScope.Application, UniAppDataKeys.LanguageCode, code)
@@ -70,18 +69,6 @@ class LanguageViewModel(
             } catch (_: Throwable) {
                 selectLanguageLocally(previous)
                 toastSink.error(Res.string.msg_impossibile_salvare_la_lingua)
-            }
-        }
-    }
-
-    internal fun applyCloudLanguage(code: String) {
-        val resolved = code.takeIf { candidate -> mutableUiState.value.languages.any { it.code == candidate } }
-            ?: return
-        if (mutableUiState.value.selectedLanguageCode == resolved) return
-        selectLanguageLocally(resolved)
-        viewModelScope.launch {
-            runCatching {
-                localDataStore.write(LocalDataScope.Application, UniAppDataKeys.LanguageCode, resolved)
             }
         }
     }
