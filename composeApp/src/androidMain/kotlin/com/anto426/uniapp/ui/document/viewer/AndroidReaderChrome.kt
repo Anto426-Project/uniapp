@@ -1,10 +1,5 @@
 package com.anto426.uniapp.ui.document.viewer
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -57,6 +53,8 @@ import com.anto426.liquidmonet.components.navigation.floatingtoolbar.LiquidToolb
 import com.anto426.liquidmonet.glass.LiquidGlass
 import com.anto426.liquidmonet.glass.LiquidGlassBackdropPolicy
 import com.anto426.liquidmonet.icons.LiquidIcons
+import com.anto426.liquidmonet.motion.LiquidMotion
+import com.anto426.liquidmonet.motion.animateLiquidFloatAsState
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.emptyBackdrop
 import com.kyant.shapes.Capsule
@@ -68,7 +66,7 @@ import uniapp.composeapp.generated.resources.*
  * Apple QuickLook-inspired unified compact top bar:
  * Single translucent LiquidGlass capsule with Back, Document Title + live metadata subtitle,
  * and 3 intuitive 1-tap actions (Search, Share PDF, Options).
- * Uses [AnimatedVisibility] so hidden chrome never intercepts touch events over the PDF.
+ * Uses [animateLiquidFloatAsState] and unmounts hidden chrome so it never intercepts touches over the PDF.
  */
 @Composable
 internal fun ReaderTopChrome(
@@ -92,11 +90,19 @@ internal fun ReaderTopChrome(
     onSharePdf: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn() + slideInVertically { -it / 2 },
-        exit = fadeOut() + slideOutVertically { -it / 2 },
-        modifier = modifier.fillMaxWidth(),
+    val visibilityProgress by animateLiquidFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = LiquidMotion.tween(LiquidMotion.FastDurationMillis),
+        label = "ReaderTopChromeVisibility",
+    )
+    if (visibilityProgress <= 0.01f) return
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = visibilityProgress
+                translationY = (1f - visibilityProgress) * (-24.dp.toPx())
+            },
     ) {
         if (!isSearchActive) {
             DocumentViewerFloatingHeader(
@@ -322,7 +328,7 @@ private fun InlineSearchFloatingBar(
  * - Shows a compact floating LiquidGlass capsule with page position (`3 / 14`) on multi-page docs:
  *   tap to open the Pages/Outline/Notes navigator, or drag horizontally across the pill to scrub pages.
  * - When zoomed >= 112%, places a companion zoom reset pill right beside it.
- * - Uses [AnimatedVisibility] so hidden pills never steal touches.
+ * - Uses [animateLiquidFloatAsState] and unmounts hidden pills so they never steal touches.
  */
 @Composable
 internal fun ReaderQuickLookBottomPill(
@@ -350,11 +356,17 @@ internal fun ReaderQuickLookBottomPill(
     val latestOnScrubPage = rememberUpdatedState(onScrubPage)
     var dragCarryPx by remember { mutableFloatStateOf(0f) }
 
-    AnimatedVisibility(
-        visible = visible && hasContent,
-        enter = fadeIn() + slideInVertically { it / 2 },
-        exit = fadeOut() + slideOutVertically { it / 2 },
-        modifier = modifier,
+    val visibilityProgress by animateLiquidFloatAsState(
+        targetValue = if (visible && hasContent) 1f else 0f,
+        animationSpec = LiquidMotion.tween(LiquidMotion.FastDurationMillis),
+        label = "ReaderBottomPillVisibility",
+    )
+    if (visibilityProgress <= 0.01f) return
+    Box(
+        modifier = modifier.graphicsLayer {
+            alpha = visibilityProgress
+            translationY = (1f - visibilityProgress) * (24.dp.toPx())
+        },
     ) {
         Row(
             modifier = Modifier

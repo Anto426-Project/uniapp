@@ -1,10 +1,5 @@
 package com.anto426.uniapp.ui.transport
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -325,11 +320,7 @@ fun TransportBookingScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                AnimatedVisibility(
-                    visible = sortedSelectedDates.isEmpty(),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
+                if (sortedSelectedDates.isEmpty()) {
                     Text(
                         text = stringResource(Res.string.ui_transport_booking_date_policy),
                         style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
@@ -341,37 +332,33 @@ fun TransportBookingScreen(
         }
 
         // 3. Avvisi "posto liberato" attivi sulla tratta (quando nessuna data è selezionata)
-        AnimatedVisibility(
-            visible = sortedSelectedDates.isEmpty() && routeSeatAlerts.isNotEmpty(),
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
-        ) {
-            TransportActiveSeatAlertsCard(
-                alerts = routeSeatAlerts,
-                togglingSeatAlertKey = uiState.togglingSeatAlertKey,
-                monthNamesShort = monthNamesShort,
-                onToggleSeatAlert = onToggleSeatAlert,
-            )
+        if (sortedSelectedDates.isEmpty() && routeSeatAlerts.isNotEmpty()) {
+            UniAnimatedEntrance(order = 2) {
+                TransportActiveSeatAlertsCard(
+                    alerts = routeSeatAlerts,
+                    togglingSeatAlertKey = uiState.togglingSeatAlertKey,
+                    monthNamesShort = monthNamesShort,
+                    onToggleSeatAlert = onToggleSeatAlert,
+                )
+            }
         }
 
         // 4. Card unificata: tratta, disponibilità posti per data e toggle "Avvisami"
-        AnimatedVisibility(
-            visible = uiState.selectedRoute.isNotBlank() && sortedSelectedDates.isNotEmpty(),
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
-        ) {
-            TransportBookingSelectionCard(
-                selectedRoute = uiState.selectedRoute,
-                routeCode = uiState.selectedRouteCode,
-                selectedDates = sortedSelectedDates,
-                selectedDirection = selectedDirection,
-                calendarDaysByIso = calendarDaysByIso,
-                isLoadingCalendar = uiState.isLoadingCalendar,
-                seatAlerts = uiState.seatAlerts,
-                togglingSeatAlertKey = uiState.togglingSeatAlertKey,
-                monthNamesShort = monthNamesShort,
-                onToggleSeatAlert = onToggleSeatAlert,
-            )
+        if (uiState.selectedRoute.isNotBlank() && sortedSelectedDates.isNotEmpty()) {
+            UniAnimatedEntrance(order = 2) {
+                TransportBookingSelectionCard(
+                    selectedRoute = uiState.selectedRoute,
+                    routeCode = uiState.selectedRouteCode,
+                    selectedDates = sortedSelectedDates,
+                    selectedDirection = selectedDirection,
+                    calendarDaysByIso = calendarDaysByIso,
+                    isLoadingCalendar = uiState.isLoadingCalendar,
+                    seatAlerts = uiState.seatAlerts,
+                    togglingSeatAlertKey = uiState.togglingSeatAlertKey,
+                    monthNamesShort = monthNamesShort,
+                    onToggleSeatAlert = onToggleSeatAlert,
+                )
+            }
         }
 
         // 5. Azione principale di conferma
