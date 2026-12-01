@@ -24,8 +24,8 @@ import com.anto426.unisdk.errors.UniSdkException
 import com.anto426.unisdk.errors.uniSdkErrorCode
 import com.anto426.unisdk.model.Career
 import com.anto426.unisdk.model.LoginCareerOption
-import com.anto426.unisdk.platform.ProjectInfo
-import com.anto426.unisdk.platform.currentEpochMillis
+import com.anto426.uniapp.app.info.ProjectInfo
+import com.anto426.uniapp.platform.currentEpochMillis
 import com.anto426.unisdk.session.AuthenticationResult
 import com.anto426.unisdk.session.InvalidUniSessionException
 import com.anto426.unisdk.session.InvalidUniSessionTicketException

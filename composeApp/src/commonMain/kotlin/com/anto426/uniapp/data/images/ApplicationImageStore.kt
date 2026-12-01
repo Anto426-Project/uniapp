@@ -4,7 +4,7 @@ import com.anto426.uniapp.account.platform.generateAccountStorageIdentifier
 import com.anto426.uniapp.data.local.LocalDataKey
 import com.anto426.uniapp.data.local.LocalDataScope
 import com.anto426.uniapp.data.local.UniLocalDataStore
-import com.anto426.unisdk.platform.currentEpochMillis
+import com.anto426.uniapp.platform.currentEpochMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get

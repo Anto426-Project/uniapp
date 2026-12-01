@@ -48,10 +48,10 @@ import com.anto426.uniapp.data.contract.toSdkRequest
 import com.anto426.uniapp.data.contract.toTripBookingOutcome
 import com.anto426.uniapp.security.biometric.BiometricAuthenticator
 import com.anto426.uniapp.session.model.AppSessionState
+import com.anto426.uniapp.app.info.AppInfoProvider
+import com.anto426.uniapp.app.info.ProjectInfo
 import com.anto426.uniapp.updates.model.AppUpdateState
 import com.anto426.uniapp.updates.model.InstalledAppBuild
-import com.anto426.uniapp.updates.model.UniAppUpdateManifest
-import com.anto426.unisdk.model.AppUpdateInfo
 import com.anto426.unisdk.model.CareerType
 import com.anto426.unisdk.model.LoginCareerOption
 import com.anto426.unisdk.model.TaxDetail
@@ -68,8 +68,6 @@ import com.anto426.unisdk.model.TransportTripSelection
 import com.anto426.unisdk.model.UniversityDocumentPage
 import com.anto426.unisdk.model.UniversityDocumentSort
 import com.anto426.unisdk.model.UniversityNews
-import com.anto426.unisdk.platform.AppInfoProvider
-import com.anto426.unisdk.platform.ProjectInfo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -526,16 +524,4 @@ internal fun UniAccountProfileSummary.toSdkLoginCareerOption(): LoginCareerOptio
         departmentName = departmentName,
         teacherId = teacherId,
         type = type.toSdkCareerType(),
-    )
-
-internal fun AppUpdateInfo.toUniAppUpdateManifest(): UniAppUpdateManifest =
-    UniAppUpdateManifest(
-        latestVersion = latestVersion,
-        latestVersionCode = latestVersionCode,
-        isUpdateAvailable = isUpdateAvailable,
-        isMandatory = isMandatory,
-        downloadUrl = downloadUrl,
-        notes = notes,
-        publishedAt = publishedAt,
-        channel = channel,
     )

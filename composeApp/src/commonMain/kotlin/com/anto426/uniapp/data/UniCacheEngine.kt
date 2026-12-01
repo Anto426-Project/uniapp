@@ -7,7 +7,7 @@ import com.anto426.unisdk.model.ExamRound
 import com.anto426.unisdk.model.SurveySaveRequest
 import com.anto426.unisdk.model.TransportBookingRequest
 import com.anto426.unisdk.model.UniversityNews
-import com.anto426.unisdk.platform.currentEpochMillis
+import com.anto426.uniapp.platform.currentEpochMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher

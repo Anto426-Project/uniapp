@@ -1,7 +1,7 @@
 package com.anto426.uniapp.updates.model
 
-import com.anto426.unisdk.platform.AppInfo
-import com.anto426.unisdk.platform.AppModuleInfo
+import com.anto426.uniapp.app.info.AppInfo
+import com.anto426.uniapp.app.info.AppModuleInfo
 import kotlinx.serialization.Serializable
 
 typealias UniAppModuleBuildInfo = AppModuleInfo
@@ -11,6 +11,8 @@ typealias InstalledAppBuild = AppInfo
 data class UniAppUpdateManifest(
     val latestVersion: String,
     val latestVersionCode: Int? = null,
+    val minSupportedVersion: String? = null,
+    val minSupportedVersionCode: Int? = null,
     val isUpdateAvailable: Boolean = false,
     val isMandatory: Boolean = false,
     val downloadUrl: String? = null,

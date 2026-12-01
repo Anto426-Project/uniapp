@@ -46,7 +46,7 @@ import com.anto426.unisdk.model.UniversityContact
 import com.anto426.unisdk.model.UniversityDocumentPage
 import com.anto426.unisdk.model.UniversityDocumentSort
 import com.anto426.unisdk.model.UniversityNews
-import com.anto426.unisdk.platform.currentEpochMillis
+import com.anto426.uniapp.platform.currentEpochMillis
 import com.anto426.unisdk.session.UniCredentials
 import com.anto426.unisdk.session.UniSession
 import kotlinx.coroutines.CancellationException

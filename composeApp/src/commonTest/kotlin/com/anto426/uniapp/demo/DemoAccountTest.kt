@@ -75,7 +75,7 @@ class DemoAccountTest : ResourceTest() {
         val accounts = UniAccountStore(SecureStorageManager(StorageTestFactory(), "demo-author"))
         val local = FakeUniLocalDataStore()
         val author = com.anto426.uniapp.project.model.GitHubAuthor(
-            login = com.anto426.unisdk.platform.ProjectInfo.authorLogin, name = "Nome dello sviluppatore",
+            login = com.anto426.uniapp.app.info.ProjectInfo.authorLogin, name = "Nome dello sviluppatore",
             avatarUrl = "https://avatars.githubusercontent.com/u/123", url = "https://github.com/fixture")
         local.write(com.anto426.uniapp.data.local.LocalDataScope.Application,
             com.anto426.uniapp.data.local.UniAppDataKeys.GitHubProject,

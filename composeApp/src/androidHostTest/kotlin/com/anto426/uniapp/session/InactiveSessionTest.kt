@@ -286,7 +286,7 @@ class InactiveSessionTest {
         val accountId: String
             get() = assertIs<AppSessionState.Authenticated>(sessions.state.value).account.accountId
 
-        fun sessionManager(nowMillis: () -> Long = { com.anto426.unisdk.platform.currentEpochMillis() }) =
+        fun sessionManager(nowMillis: () -> Long = { com.anto426.uniapp.platform.currentEpochMillis() }) =
             UniSessionController(backend, store, localDataStore, nowMillis = nowMillis) { owner ->
                 notificationOwner = owner
             }

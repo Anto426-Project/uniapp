@@ -8,8 +8,8 @@ import com.anto426.uniapp.project.model.GitHubAuthor
 import com.anto426.uniapp.project.model.GitHubContributor
 import com.anto426.uniapp.project.model.GitHubProjectSnapshot
 import com.anto426.uniapp.project.model.GitHubRepositoryInfo
-import com.anto426.unisdk.platform.ProjectInfo
-import com.anto426.unisdk.platform.currentEpochMillis
+import com.anto426.uniapp.app.info.ProjectInfo
+import com.anto426.uniapp.platform.currentEpochMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get

@@ -5,7 +5,7 @@ import com.anto426.uniapp.account.model.UniAccountSummary
 import com.anto426.unisdk.session.UniCareerProfile
 import com.anto426.unisdk.session.UniUserProfile
 import com.anto426.uniapp.project.model.GitHubAuthor
-import com.anto426.unisdk.platform.ProjectInfo
+import com.anto426.uniapp.app.info.ProjectInfo
 
 /** Public presentation credentials. They unlock synthetic local data only. */
 internal object DemoAccount {

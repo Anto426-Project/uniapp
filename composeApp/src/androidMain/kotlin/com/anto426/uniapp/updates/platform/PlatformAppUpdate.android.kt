@@ -20,8 +20,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.anto426.uniapp.app.info.AppBuildMetadata
-import com.anto426.unisdk.platform.AppInfo
-import com.anto426.unisdk.platform.AppInfoProvider
+import com.anto426.uniapp.app.info.AppInfo
+import com.anto426.uniapp.app.info.AppInfoProvider
 import com.anto426.uniapp.updates.model.AppUpdatePhase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -35,6 +35,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+internal actual fun resolvePreferredUpdateDownloadUrl(
+    defaultUrl: String?,
+    downloadUrlsByAbi: Map<String, String>,
+    appStoreUrl: String?,
+): String? =
+    Build.SUPPORTED_ABIS.orEmpty().firstNotNullOfOrNull { downloadUrlsByAbi[it] }
+        ?: downloadUrlsByAbi["universal"] ?: defaultUrl
 
 @Composable
 internal actual fun rememberPlatformAppUpdateEnvironment(): PlatformAppUpdateEnvironment {

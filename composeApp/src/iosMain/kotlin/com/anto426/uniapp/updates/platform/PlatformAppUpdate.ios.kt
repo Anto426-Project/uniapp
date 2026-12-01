@@ -8,14 +8,20 @@ import uniapp.composeapp.generated.resources.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.anto426.uniapp.app.info.AppBuildMetadata
-import com.anto426.unisdk.platform.AppInfo
-import com.anto426.unisdk.platform.AppInfoProvider
+import com.anto426.uniapp.app.info.AppInfo
+import com.anto426.uniapp.app.info.AppInfoProvider
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.Foundation.NSBundle
 import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
 import platform.UIKit.UIDevice
+
+internal actual fun resolvePreferredUpdateDownloadUrl(
+    defaultUrl: String?,
+    downloadUrlsByAbi: Map<String, String>,
+    appStoreUrl: String?,
+): String? = appStoreUrl ?: AppInfoProvider.current.appStoreUrl
 
 @Composable
 internal actual fun rememberPlatformAppUpdateEnvironment(): PlatformAppUpdateEnvironment =

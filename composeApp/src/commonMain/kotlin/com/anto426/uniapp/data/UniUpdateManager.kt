@@ -1,6 +1,8 @@
 package com.anto426.uniapp.data
 
+import com.anto426.uniapp.app.info.APP_CHANNEL_STABLE
 import com.anto426.uniapp.localization.readAppString
+import com.anto426.uniapp.platform.currentEpochMillis
 import com.anto426.uniapp.presentation.userMessage
 import com.anto426.uniapp.updates.model.AppUpdatePhase
 import com.anto426.uniapp.updates.model.AppUpdateState
@@ -8,9 +10,6 @@ import com.anto426.uniapp.updates.model.InstalledAppBuild
 import com.anto426.uniapp.updates.model.UniAppUpdateManifest
 import com.anto426.uniapp.updates.platform.PlatformUpdateLaunchResult
 import com.anto426.uniapp.updates.platform.PlatformUpdateLauncher
-import com.anto426.unisdk.api.UpdatesApi
-import com.anto426.unisdk.platform.APP_CHANNEL_STABLE
-import com.anto426.unisdk.platform.currentEpochMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,17 +20,6 @@ import uniapp.composeapp.generated.resources.*
 
 internal fun interface UniUpdateManifestLoader {
     suspend fun load(installedBuild: InstalledAppBuild): UniAppUpdateManifest?
-}
-
-internal class SdkUniUpdateManifestLoader(
-    private val updates: UpdatesApi,
-) : UniUpdateManifestLoader {
-    override suspend fun load(installedBuild: InstalledAppBuild): UniAppUpdateManifest? =
-        updates.loadAppUpdateInfo(
-            currentVersion = installedBuild.versionName,
-            currentVersionCode = installedBuild.versionCode,
-            preferredUpdateChannel = APP_CHANNEL_STABLE,
-        )?.toUniAppUpdateManifest()
 }
 
 internal class UniUpdateManager(

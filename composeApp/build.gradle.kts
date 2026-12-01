@@ -174,7 +174,6 @@ val generateAppBuildMetadata = tasks.register("generateAppBuildMetadata") {
         target.parentFile.mkdirs()
         target.writeText("""
             package com.anto426.uniapp.app.info
-            import com.anto426.unisdk.platform.AppModuleInfo
             internal object AppBuildMetadata {
                 const val sourceRevision = ${literal(inputs.properties["revision"].toString())}
                 const val appStoreUrl = ${literal(inputs.properties["appStoreUrl"].toString())}

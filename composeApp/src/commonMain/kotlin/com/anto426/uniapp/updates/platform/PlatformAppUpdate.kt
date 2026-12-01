@@ -36,3 +36,9 @@ internal data class PlatformAppUpdateEnvironment(
 
 @Composable
 internal expect fun rememberPlatformAppUpdateEnvironment(): PlatformAppUpdateEnvironment
+
+internal expect fun resolvePreferredUpdateDownloadUrl(
+    defaultUrl: String?,
+    downloadUrlsByAbi: Map<String, String>,
+    appStoreUrl: String? = null,
+): String?

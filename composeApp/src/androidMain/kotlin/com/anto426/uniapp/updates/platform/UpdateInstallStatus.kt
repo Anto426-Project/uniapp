@@ -48,11 +48,11 @@ internal object UpdateInstallStatus {
         preferences(context).edit().clear().commit()
         @Suppress("DEPRECATION")
         val installed = context.packageManager.getPackageInfo(context.packageName, 0)
-        val info = com.anto426.unisdk.platform.AppInfoProvider.current.copy(
+        val info = com.anto426.uniapp.app.info.AppInfoProvider.current.copy(
             versionName = installed.versionName.orEmpty(),
             versionCode = installed.longVersionCode.takeIf { it in 1..Int.MAX_VALUE }?.toInt(),
         )
-        com.anto426.unisdk.platform.AppInfoProvider.initialize(info)
+        com.anto426.uniapp.app.info.AppInfoProvider.initialize(info)
         progress.value = PlatformUpdateProgress(
             AppUpdatePhase.UpToDate,
             installedBuild = info,
