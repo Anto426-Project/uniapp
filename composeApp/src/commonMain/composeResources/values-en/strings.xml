@@ -167,6 +167,10 @@
     <string name="ui_cancel_booking">Cancel booking</string>
     <string name="ui_book_exam">Book exam</string>
     <string name="ui_booking_closed">Bookings closed</string>
+    <string name="ui_exams_status_survey_required">Questionnaire required</string>
+    <string name="ui_exam_booking_survey_required">Complete questionnaire to book</string>
+    <string name="ui_exam_survey_required_error">You must complete the course evaluation questionnaire before booking this exam.</string>
+    <string name="ui_exam_open_questionnaire">Complete questionnaire</string>
     <string name="ui_exam_status_verbalized">Recorded</string>
     <string name="ui_exam_status_booked_past">Booked • past session</string>
     <string name="ui_exam_grade">Grade</string>

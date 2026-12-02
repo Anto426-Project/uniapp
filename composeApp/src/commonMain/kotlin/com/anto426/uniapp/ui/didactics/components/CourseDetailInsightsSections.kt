@@ -66,6 +66,7 @@ fun CourseExamRoundsSection(
     mutatingExamId: String? = null,
     onToggleBooking: ((String) -> Unit)? = null,
     onAddToCalendar: ((String) -> Unit)? = null,
+    onOpenQuestionnaire: ((ExamSession) -> Unit)? = null,
     onOpenAllExams: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -141,6 +142,7 @@ fun CourseExamRoundsSection(
                                 isMutating = mutatingExamId != null,
                                 onToggleBooking = { onToggleBooking?.invoke(exam.id) },
                                 onAddToCalendar = { onAddToCalendar?.invoke(exam.id) },
+                                onOpenQuestionnaire = onOpenQuestionnaire?.let { open -> { open(exam) } },
                             )
                         }
                     }

@@ -48,6 +48,7 @@ fun CourseDetailScreen(
     mutatingExamId: String? = null,
     onToggleExamBooking: ((String) -> Unit)? = null,
     onAddExamToCalendar: ((String) -> Unit)? = null,
+    onOpenQuestionnaire: ((ExamSession) -> Unit)? = null,
     onOpenAllExams: (() -> Unit)? = null,
     onContactClick: ((ContactData) -> Unit)? = null,
 ) {
@@ -187,6 +188,7 @@ fun CourseDetailScreen(
             mutatingExamId = mutatingExamId,
             onToggleBooking = onToggleExamBooking,
             onAddToCalendar = onAddExamToCalendar,
+            onOpenQuestionnaire = onOpenQuestionnaire,
             onOpenAllExams = onOpenAllExams,
         )
 

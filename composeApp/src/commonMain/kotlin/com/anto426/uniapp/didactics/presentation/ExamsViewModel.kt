@@ -63,7 +63,11 @@ class ExamsViewModel(
 
     private val repository = dataSource.asUniRepository(viewModelScope)
     private val sharedData = repository.engine
-    private val dataRequests = listOf(if (account?.isProfessor == true) UniDatasets.Professor else UniDatasets.Exams)
+    private val dataRequests = if (account?.isProfessor == true) {
+        listOf(UniDatasets.Professor)
+    } else {
+        listOf(UniDatasets.Exams, UniDatasets.Surveys)
+    }
     private val dataObservation = sharedData.observeIn(viewModelScope, dataRequests, subscriptions = mutableUiState.subscriptionCount) { snapshot ->
         mutableUiState.value = mutableUiState.value.copy(loadState = mutableUiState.value.loadState.onRefresh(), errorMessage = null)
         try {
@@ -81,7 +85,7 @@ class ExamsViewModel(
                 exams = exams.upcomingRounds,
                 loadState = if (exams.upcomingRounds.isEmpty()) FeatureLoadState.Empty else FeatureLoadState.Content,
             )
-            snapshot.throwIfFailed()
+            snapshot.state(UniDatasets.Exams).error?.let { throw it }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
@@ -108,7 +112,12 @@ class ExamsViewModel(
         viewModelScope.launch {
             try {
                 if (!session.isBooked && !session.canBook) {
-                    toastSink.error(Res.string.ui_exam_not_yet_bookable)
+                    val errorRes = if (session.isSurveyPending && !session.isBookingFuture && !session.isBookingClosed) {
+                        Res.string.ui_exam_survey_required_error
+                    } else {
+                        Res.string.ui_exam_not_yet_bookable
+                    }
+                    toastSink.error(errorRes)
                     return@launch
                 }
                 val message = repository.didactics.toggleExamBooking(examId, today())

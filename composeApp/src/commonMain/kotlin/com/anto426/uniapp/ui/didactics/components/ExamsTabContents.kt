@@ -12,6 +12,7 @@ import com.anto426.liquidmonet.components.display.sectionheader.LiquidSectionHea
 import com.anto426.liquidmonet.components.selection.chip.LiquidChip
 import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.uniapp.data.contract.AcademicContentItem
+import com.anto426.uniapp.data.contract.ExamSession
 import com.anto426.uniapp.didactics.presentation.ExamsUiState
 import com.anto426.uniapp.ui.components.items.ExamSessionItem
 import com.anto426.uniapp.ui.components.items.ProfessorExamItem
@@ -70,6 +71,7 @@ fun StudentExamsTabContent(
     onBookableFilterChange: (ExamBookableFilter) -> Unit,
     onToggleBooking: (String) -> Unit,
     onAddToCalendar: (String) -> Unit,
+    onOpenQuestionnaire: ((ExamSession) -> Unit)? = null,
 ) {
     val tabExams = uiState.exams.filter { it.isBooked == (tabIndex == 1) }
     Column(
@@ -108,7 +110,7 @@ fun StudentExamsTabContent(
                 when (activeFilter) {
                     ExamBookableFilter.ALL -> tabExams
                     ExamBookableFilter.OPEN_NOW -> tabExams.filter { it.canBook }
-                    ExamBookableFilter.OPENING_SOON -> tabExams.filter { !it.canBook }
+                    ExamBookableFilter.OPENING_SOON -> tabExams.filter { it.isBookingFuture }
                 }
             } else {
                 tabExams
@@ -145,6 +147,7 @@ fun StudentExamsTabContent(
                                     isMutating = uiState.mutatingExamId != null,
                                     onToggleBooking = { onToggleBooking(exam.id) },
                                     onAddToCalendar = { onAddToCalendar(exam.id) },
+                                    onOpenQuestionnaire = onOpenQuestionnaire?.let { open -> { open(exam) } },
                                 )
                             }
                         }

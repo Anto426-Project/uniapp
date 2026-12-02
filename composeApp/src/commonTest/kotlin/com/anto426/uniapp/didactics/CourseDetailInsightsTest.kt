@@ -12,6 +12,7 @@ import com.anto426.unisdk.model.ExamRound
 import com.anto426.unisdk.model.ExamStatisticRecord
 import com.anto426.unisdk.model.StudyPlan
 import com.anto426.unisdk.model.StudyPlanCourse
+import com.anto426.unisdk.model.SurveyCourse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -242,5 +243,69 @@ class CourseDetailInsightsTest {
         advanceUntilIdle()
         assertTrue(booked)
         assertTrue(viewModel.uiState.value.examRounds.first().isBooked)
+    }
+
+    @Test
+    fun courseDetailViewModelDisablesExamBookingWhenSurveyIsPending() = runTest {
+        val today = LocalDate(2026, 6, 1)
+        var bookCalled = false
+        val fake = object : FakeUniAppDataSource() {
+            override suspend fun loadCourseSyllabus(adsceId: String, forceRefresh: Boolean) =
+                CourseSyllabus(
+                    adsceId = adsceId,
+                    adDes = "Algoritmi e Strutture Dati",
+                    adId = "31305170",
+                    adCod = "INF01",
+                    cfu = 9,
+                )
+
+            override suspend fun loadExamRounds(forceRefresh: Boolean) = listOf(
+                ExamRound(
+                    courseName = "Algoritmi e Strutture Dati",
+                    dateTime = "20/06/2026 09:30",
+                    room = "Lab 1",
+                    availableSlots = 40,
+                    open = true,
+                    booked = false,
+                    adId = "31305170",
+                    appId = "501",
+                    cdsId = "10018",
+                    adsceId = "9001",
+                ),
+            )
+
+            override suspend fun loadSurveyCourses(forceRefresh: Boolean) = listOf(
+                SurveyCourse(
+                    courseId = "9001",
+                    title = "Algoritmi e Strutture Dati",
+                    tagList = "TAG-9001",
+                    adCod = "INF01",
+                    completed = false,
+                    enabled = true,
+                ),
+            )
+
+            override suspend fun bookExamRound(round: ExamRound): String {
+                bookCalled = true
+                return "Prenotato"
+            }
+        }
+
+        val viewModel = CourseDetailViewModel(
+            courseId = "9001",
+            dataSource = fake,
+            today = { today },
+        )
+        advanceUntilIdle()
+
+        val round = viewModel.uiState.value.examRounds.single()
+        assertFalse(round.canBook)
+        assertTrue(round.isSurveyPending)
+        assertEquals("9001", round.pendingSurveyCourseId)
+        assertEquals("TAG-9001", round.pendingSurveyTagList)
+
+        viewModel.toggleBooking(round.id)
+        advanceUntilIdle()
+        assertFalse(bookCalled)
     }
 }

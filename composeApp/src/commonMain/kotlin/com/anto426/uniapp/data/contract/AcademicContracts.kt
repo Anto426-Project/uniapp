@@ -250,6 +250,11 @@ data class ExamSession(
     val isBooked: Boolean = false,
     val id: String = "",
     val isBookingFuture: Boolean = false,
+    val isBookingClosed: Boolean = false,
+    val isSurveyPending: Boolean = false,
+    val pendingSurveyCourseId: String? = null,
+    val pendingSurveyTagList: String? = null,
+    val pendingSurveyTitle: String? = null,
     val calendarUrl: String? = null,
 )
 

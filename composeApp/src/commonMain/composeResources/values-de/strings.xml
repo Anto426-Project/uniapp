@@ -167,6 +167,10 @@
     <string name="ui_cancel_booking">Anmeldung stornieren</string>
     <string name="ui_book_exam">Prüfung buchen</string>
     <string name="ui_booking_closed">Anmeldung geschlossen</string>
+    <string name="ui_exams_status_survey_required">Fragebogen erforderlich</string>
+    <string name="ui_exam_booking_survey_required">Fragebogen zum Buchen ausfüllen</string>
+    <string name="ui_exam_survey_required_error">Du musst zuerst den Evaluationsfragebogen ausfüllen, bevor du diese Prüfung buchen kannst.</string>
+    <string name="ui_exam_open_questionnaire">Fragebogen ausfüllen</string>
     <string name="ui_exam_status_verbalized">Verbucht</string>
     <string name="ui_exam_status_booked_past">Gebucht • Termin vergangen</string>
     <string name="ui_exam_grade">Note</string>

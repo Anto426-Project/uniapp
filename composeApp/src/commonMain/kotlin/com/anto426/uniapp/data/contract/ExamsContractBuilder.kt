@@ -8,6 +8,7 @@ import com.anto426.unisdk.model.ProfessorContentItem
 import com.anto426.unisdk.model.ProfessorDashboard
 import com.anto426.unisdk.model.ProfessorDetailField
 import com.anto426.unisdk.model.ExamRoundBookingState
+import com.anto426.unisdk.model.SurveyCourse
 import com.anto426.unisdk.model.parseExamRoundDateOrNull
 import com.anto426.unisdk.model.parseExamRoundDateTimeOrNull
 import com.anto426.unisdk.model.resolveExamRoundBookingState
@@ -25,10 +26,11 @@ private val ExamCalendarTimeZone = TimeZone.of("Europe/Rome")
 internal fun buildExamsContract(
     rounds: List<ExamRound>,
     careerExams: List<CareerExam> = emptyList(),
+    surveys: List<SurveyCourse> = emptyList(),
     today: LocalDate? = null,
 ): UniExamsContract {
     val upcomingSdkRounds = if (today != null) rounds.filterUpcomingExamRounds(today) else rounds
-    val sessions = upcomingSdkRounds.toExamSessions(today)
+    val sessions = upcomingSdkRounds.toExamSessions(today = today, surveys = surveys)
     val bookable = sessions.filterNot(ExamSession::isBooked)
     val booked = sessions.filter(ExamSession::isBooked)
     val openUnbookedRounds = rounds.filter { it.open && !it.booked }
@@ -120,7 +122,61 @@ internal fun List<ExamRound>.filterUpcomingExamRounds(today: LocalDate): List<Ex
         )
         .map { it.value.first }
 
-internal fun List<ExamRound>.toExamSessions(today: LocalDate? = null): List<ExamSession> =
+internal fun findPendingSurveyForRound(
+    round: ExamRound,
+    surveys: List<SurveyCourse>,
+): SurveyCourse? {
+    if (surveys.isEmpty()) return null
+    val roundAdsceId = round.adsceId?.trim()?.takeIf(String::isNotBlank)
+    val roundAdId = round.adId?.trim()?.takeIf(String::isNotBlank)
+
+    val byAdsceId = if (roundAdsceId != null) {
+        surveys.filter { survey ->
+            survey.courseId.trim().equals(roundAdsceId, ignoreCase = true) ||
+                survey.adCod?.trim()?.equals(roundAdsceId, ignoreCase = true) == true
+        }
+    } else {
+        emptyList()
+    }
+    if (byAdsceId.isNotEmpty()) {
+        return byAdsceId.firstOrNull { it.enabled && !it.completed }
+    }
+
+    val byAdId = if (roundAdId != null) {
+        surveys.filter { survey ->
+            survey.courseId.trim().equals(roundAdId, ignoreCase = true) ||
+                survey.adCod?.trim()?.equals(roundAdId, ignoreCase = true) == true
+        }
+    } else {
+        emptyList()
+    }
+    if (byAdId.isNotEmpty()) {
+        return byAdId.firstOrNull { it.enabled && !it.completed }
+    }
+
+    val normalizedCourseName = round.courseName.normalizeAcademicTitle()
+    if (normalizedCourseName.isBlank()) return null
+
+    val byTitle = surveys.filter { survey ->
+        if (hasConflictingNumericCourseIds(roundAdsceId, survey.courseId)) return@filter false
+        val surveyTitle = survey.title.normalizeAcademicTitle()
+        val surveyBaseTitle = survey.title.substringBefore(" - ").normalizeAcademicTitle()
+        surveyTitle == normalizedCourseName || surveyBaseTitle == normalizedCourseName
+    }
+    return byTitle.firstOrNull { it.enabled && !it.completed }
+}
+
+private fun hasConflictingNumericCourseIds(roundAdsceId: String?, surveyCourseId: String): Boolean {
+    val roundId = roundAdsceId?.trim()?.takeIf(String::isNotBlank) ?: return false
+    val surveyId = surveyCourseId.trim().takeIf(String::isNotBlank) ?: return false
+    if (roundId.equals(surveyId, ignoreCase = true)) return false
+    return roundId.all(Char::isDigit) && surveyId.all(Char::isDigit)
+}
+
+internal fun List<ExamRound>.toExamSessions(
+    today: LocalDate? = null,
+    surveys: List<SurveyCourse> = emptyList(),
+): List<ExamSession> =
     map { round ->
         val parts = round.dateTime.trim().split(" ").filter(String::isNotBlank)
         val datePart = parts.firstOrNull() ?: round.dateTime
@@ -137,6 +193,8 @@ internal fun List<ExamRound>.toExamSessions(today: LocalDate? = null): List<Exam
         } else {
             round.bookingState
         }
+        val pendingSurvey = if (!round.booked) findPendingSurveyForRound(round, surveys) else null
+        val isSurveyPending = pendingSurvey != null
 
         ExamSession(
             name = round.courseName,
@@ -150,10 +208,15 @@ internal fun List<ExamRound>.toExamSessions(today: LocalDate? = null): List<Exam
             bookedUsersCount = round.totalRegistrations ?: 0,
             availableSlots = round.availableSlots,
             notes = round.notes.orEmpty(),
-            canBook = bookingState == ExamRoundBookingState.BOOKABLE,
+            canBook = bookingState == ExamRoundBookingState.BOOKABLE && !isSurveyPending,
             isBooked = round.booked,
             id = round.stableUiId(),
             isBookingFuture = bookingState == ExamRoundBookingState.FUTURE,
+            isBookingClosed = bookingState == ExamRoundBookingState.CLOSED,
+            isSurveyPending = isSurveyPending,
+            pendingSurveyCourseId = pendingSurvey?.courseId,
+            pendingSurveyTagList = pendingSurvey?.tagList,
+            pendingSurveyTitle = pendingSurvey?.title,
             calendarUrl = round.calendarUrlOrNull(),
         )
     }

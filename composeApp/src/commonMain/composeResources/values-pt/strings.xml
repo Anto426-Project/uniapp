@@ -167,6 +167,10 @@
     <string name="ui_cancel_booking">Cancelar inscrição</string>
     <string name="ui_book_exam">Inscrever no exame</string>
     <string name="ui_booking_closed">Inscrições encerradas</string>
+    <string name="ui_exams_status_survey_required">Questionário obrigatório</string>
+    <string name="ui_exam_booking_survey_required">Preenche o questionário para reservar</string>
+    <string name="ui_exam_survey_required_error">Deves completar o questionário de avaliação antes de reservar este exame.</string>
+    <string name="ui_exam_open_questionnaire">Preencher questionário</string>
     <string name="ui_exam_status_verbalized">Registado</string>
     <string name="ui_exam_status_booked_past">Inscrito • sessão anterior</string>
     <string name="ui_exam_grade">Nota</string>

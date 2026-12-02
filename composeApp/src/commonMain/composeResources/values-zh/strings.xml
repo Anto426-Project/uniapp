@@ -167,6 +167,10 @@
     <string name="ui_cancel_booking">取消预约</string>
     <string name="ui_book_exam">预约考试</string>
     <string name="ui_booking_closed">预约已关闭</string>
+    <string name="ui_exams_status_survey_required">需填写问卷</string>
+    <string name="ui_exam_booking_survey_required">请先完成问卷再预约</string>
+    <string name="ui_exam_survey_required_error">预约此考试前，您必须先完成课程评估问卷。</string>
+    <string name="ui_exam_open_questionnaire">填写问卷</string>
     <string name="ui_exam_status_verbalized">已登记成绩</string>
     <string name="ui_exam_status_booked_past">已预约 • 场次已过</string>
     <string name="ui_exam_grade">成绩</string>

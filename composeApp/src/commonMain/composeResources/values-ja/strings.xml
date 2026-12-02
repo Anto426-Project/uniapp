@@ -167,6 +167,10 @@
     <string name="ui_cancel_booking">予約をキャンセル</string>
     <string name="ui_book_exam">試験を予約</string>
     <string name="ui_booking_closed">予約締切</string>
+    <string name="ui_exams_status_survey_required">アンケート未回答</string>
+    <string name="ui_exam_booking_survey_required">予約にはアンケート回答が必要です</string>
+    <string name="ui_exam_survey_required_error">この試験を予約する前に、授業評価アンケートを完了する必要があります。</string>
+    <string name="ui_exam_open_questionnaire">アンケートに回答</string>
     <string name="ui_exam_status_verbalized">認定済み</string>
     <string name="ui_exam_status_booked_past">予約済み • 実施済み</string>
     <string name="ui_exam_grade">成績</string>

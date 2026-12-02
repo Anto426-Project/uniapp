@@ -38,6 +38,7 @@ fun ExamSessionItem(
     isMutating: Boolean = false,
     onToggleBooking: () -> Unit = {},
     onAddToCalendar: () -> Unit,
+    onOpenQuestionnaire: (() -> Unit)? = null,
 ) {
     val expandKey = "${exam.id}|${exam.date}|${exam.time}|${exam.isBooked}"
     var isExpanded by rememberSaveable(expandKey) { mutableStateOf(false) }
@@ -45,10 +46,12 @@ fun ExamSessionItem(
     val colorScheme = MaterialTheme.colorScheme
     val glassColors = LiquidGlassTheme.colors
 
+    val isBlockedOnlyBySurvey = !exam.isBooked && exam.isSurveyPending && !exam.isBookingFuture && !exam.isBookingClosed
+
     val statusColor = when {
         exam.isBooked -> glassColors.success
         exam.canBook -> colorScheme.primary
-        exam.isBookingFuture -> glassColors.warning
+        exam.isBookingFuture || isBlockedOnlyBySurvey -> glassColors.warning
         else -> colorScheme.onSurfaceVariant
     }
 
@@ -56,6 +59,7 @@ fun ExamSessionItem(
         exam.isBooked -> stringResource(Res.string.ui_exams_status_booked)
         exam.canBook -> stringResource(Res.string.ui_exams_status_open)
         exam.isBookingFuture -> stringResource(Res.string.ui_exams_status_upcoming)
+        isBlockedOnlyBySurvey -> stringResource(Res.string.ui_exams_status_survey_required)
         else -> stringResource(Res.string.ui_exams_status_closed)
     }
 
@@ -63,6 +67,7 @@ fun ExamSessionItem(
         exam.isBooked -> LiquidIcons.Check
         exam.canBook -> LiquidIcons.Calendar
         exam.isBookingFuture -> LiquidIcons.Time
+        isBlockedOnlyBySurvey -> LiquidIcons.Feedback
         else -> LiquidIcons.Lock
     }
 
@@ -95,6 +100,13 @@ fun ExamSessionItem(
                     containerColor = statusColor.copy(alpha = 0.14f),
                     contentColor = statusColor,
                 )
+                if (!exam.isBooked && exam.isSurveyPending && !isBlockedOnlyBySurvey && !exam.isBookingClosed) {
+                    LiquidBadge(
+                        text = stringResource(Res.string.ui_exams_status_survey_required),
+                        containerColor = glassColors.warning.copy(alpha = 0.14f),
+                        contentColor = glassColors.warning,
+                    )
+                }
                 exam.type.takeIf(String::isNotBlank)?.let { examType ->
                     LiquidBadge(
                         text = examType,
@@ -159,6 +171,13 @@ fun ExamSessionItem(
                 if (exam.notes.isNotBlank()) {
                     UniDetailMetaRow(value = exam.notes, icon = LiquidIcons.Info)
                 }
+
+                if (!exam.isBooked && exam.isSurveyPending && !exam.isBookingClosed) {
+                    UniDetailMetaRow(
+                        value = stringResource(Res.string.ui_exam_survey_required_error),
+                        icon = LiquidIcons.Feedback,
+                    )
+                }
             }
 
             if (exam.isBooked) {
@@ -180,18 +199,31 @@ fun ExamSessionItem(
                     )
                 }
             } else {
-                LiquidButton(
-                    text = when {
-                        exam.canBook -> stringResource(Res.string.ui_book_exam)
-                        exam.isBookingFuture -> stringResource(Res.string.ui_exam_booking_not_open)
-                        else -> stringResource(Res.string.ui_booking_closed)
-                    },
-                    onClick = onToggleBooking,
-                    enabled = exam.canBook && !isMutating,
-                    modifier = Modifier.fillMaxWidth(),
-                    variant = LiquidButtonVariant.Primary,
-                    size = LiquidButtonSize.Medium,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (exam.isSurveyPending && !exam.isBookingClosed && onOpenQuestionnaire != null) {
+                        LiquidButton(
+                            text = stringResource(Res.string.ui_exam_open_questionnaire),
+                            onClick = onOpenQuestionnaire,
+                            enabled = !isMutating,
+                            modifier = Modifier.fillMaxWidth(),
+                            variant = LiquidButtonVariant.Tonal,
+                            size = LiquidButtonSize.Medium,
+                        )
+                    }
+                    LiquidButton(
+                        text = when {
+                            exam.canBook -> stringResource(Res.string.ui_book_exam)
+                            exam.isBookingFuture -> stringResource(Res.string.ui_exam_booking_not_open)
+                            isBlockedOnlyBySurvey -> stringResource(Res.string.ui_exam_booking_survey_required)
+                            else -> stringResource(Res.string.ui_booking_closed)
+                        },
+                        onClick = onToggleBooking,
+                        enabled = exam.canBook && !isMutating,
+                        modifier = Modifier.fillMaxWidth(),
+                        variant = LiquidButtonVariant.Primary,
+                        size = LiquidButtonSize.Medium,
+                    )
+                }
             }
         }
     }

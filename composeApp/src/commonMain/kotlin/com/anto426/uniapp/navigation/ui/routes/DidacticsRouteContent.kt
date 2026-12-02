@@ -15,6 +15,7 @@ import com.anto426.liquidmonet.components.navigation.navigationbar.LiquidNavigat
 import com.anto426.liquidmonet.components.navigation.tabbar.LiquidTabBar
 import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.uniapp.data.UniGateway
+import com.anto426.uniapp.data.contract.ExamSession
 import com.anto426.uniapp.data.local.LocalDataScope
 import com.anto426.uniapp.didactics.data.GradeSimulationRepository
 import com.anto426.uniapp.didactics.presentation.AcademicIdentityViewModel
@@ -314,6 +315,9 @@ internal fun ExamsRouteContent(
                             onAddToCalendar = { examId ->
                                 model.openCalendar(examId, context.uriHandler::openUri)
                             },
+                            onOpenQuestionnaire = { exam ->
+                                context.navigator.openExamQuestionnaire(exam)
+                            },
                         )
                     }
                 }
@@ -353,6 +357,9 @@ internal fun CourseDetailRouteContent(
                 onAddExamToCalendar = { examId ->
                     detailViewModel.openCalendar(examId, context.uriHandler::openUri)
                 },
+                onOpenQuestionnaire = { exam ->
+                    context.navigator.openExamQuestionnaire(exam)
+                },
                 onOpenAllExams = {
                     context.navigator.navigate(AppRoute.Exams())
                 },
@@ -361,6 +368,22 @@ internal fun CourseDetailRouteContent(
                 },
             )
         }
+    }
+}
+
+private fun AppNavigator.openExamQuestionnaire(exam: ExamSession) {
+    val courseId = exam.pendingSurveyCourseId
+    val tagList = exam.pendingSurveyTagList
+    if (!courseId.isNullOrBlank() && !tagList.isNullOrBlank()) {
+        navigate(
+            AppRoute.Questionnaire(
+                courseId = courseId,
+                tagList = tagList,
+                title = exam.pendingSurveyTitle?.takeIf(String::isNotBlank) ?: exam.name,
+            ),
+        )
+    } else {
+        navigate(AppRoute.Questionnaires)
     }
 }
 

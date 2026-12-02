@@ -9,6 +9,7 @@ import com.anto426.liquidmonet.components.navigation.navigationbar.LiquidNavigat
 import com.anto426.liquidmonet.components.navigation.tabbar.LiquidTabBar
 import com.anto426.liquidmonet.icons.LiquidIcons
 import com.anto426.uniapp.data.contract.AcademicContentItem
+import com.anto426.uniapp.data.contract.ExamSession
 import com.anto426.uniapp.didactics.presentation.ExamsUiState
 import com.anto426.uniapp.ui.components.layout.UniScreenColumn
 import com.anto426.uniapp.ui.components.layout.UniTabContentHost
@@ -31,6 +32,7 @@ fun ExamsScreen(
     onToggleBooking: (String) -> Unit,
     onProfessorExamClick: (AcademicContentItem) -> Unit = {},
     onAddToCalendar: (String) -> Unit,
+    onOpenQuestionnaire: ((ExamSession) -> Unit)? = null,
 ) {
     var bookableFilter by rememberSaveable { mutableStateOf(ExamBookableFilter.ALL) }
 
@@ -74,6 +76,7 @@ fun ExamsScreen(
                     onBookableFilterChange = { bookableFilter = it },
                     onToggleBooking = onToggleBooking,
                     onAddToCalendar = onAddToCalendar,
+                    onOpenQuestionnaire = onOpenQuestionnaire,
                 )
             }
         }

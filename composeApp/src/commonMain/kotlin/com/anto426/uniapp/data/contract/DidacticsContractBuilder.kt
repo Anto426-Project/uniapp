@@ -7,6 +7,7 @@ import com.anto426.unisdk.model.ExamRound
 import com.anto426.unisdk.model.ExamStatisticRecord
 import com.anto426.unisdk.model.StudyPlan
 import com.anto426.unisdk.model.StudyPlanCourse
+import com.anto426.unisdk.model.SurveyCourse
 import kotlinx.datetime.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -440,6 +441,7 @@ internal fun resolveCourseDetailContract(
     contacts: List<ContactData>? = null,
     examRounds: List<ExamRound> = emptyList(),
     examStatistics: List<ExamStatisticRecord> = emptyList(),
+    surveys: List<SurveyCourse> = emptyList(),
     today: LocalDate? = null,
 ): ResolvedCourseDetail {
     val planCourse = studyPlan?.courses?.firstOrNull {
@@ -456,6 +458,7 @@ internal fun resolveCourseDetailContract(
         course = course,
         courseId = courseId,
         rounds = examRounds,
+        surveys = surveys,
         today = today,
     )
     val statistics = buildCourseExamStatistics(
@@ -475,6 +478,7 @@ internal fun filterCourseExamRounds(
     courseId: String,
     rounds: List<ExamRound>,
     today: LocalDate? = null,
+    surveys: List<SurveyCourse> = emptyList(),
 ): List<ExamSession> {
     if (rounds.isEmpty()) return emptyList()
     val upcoming = if (today != null) rounds.filterUpcomingExamRounds(today) else rounds
@@ -497,7 +501,7 @@ internal fun filterCourseExamRounds(
             round.courseName.normalizeAcademicTitle() == normalizedCourseName
         idMatch || titleMatch
     }
-    return matched.toExamSessions(today)
+    return matched.toExamSessions(today = today, surveys = surveys)
 }
 
 internal fun buildCourseExamStatistics(

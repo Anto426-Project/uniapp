@@ -40,6 +40,7 @@ import com.anto426.uniapp.data.contract.buildSurveysContract
 import com.anto426.uniapp.data.contract.buildTaxesContract
 import com.anto426.uniapp.data.contract.buildTransportContract
 import com.anto426.uniapp.data.contract.filterUpcomingExamRounds
+import com.anto426.uniapp.data.contract.findPendingSurveyForRound
 import com.anto426.uniapp.data.contract.resolveCourseDetailContract
 import com.anto426.uniapp.data.contract.stableUiId
 import com.anto426.uniapp.data.contract.toContacts
@@ -68,6 +69,7 @@ import com.anto426.unisdk.model.TransportTripSelection
 import com.anto426.unisdk.model.UniversityDocumentPage
 import com.anto426.unisdk.model.UniversityDocumentSort
 import com.anto426.unisdk.model.UniversityNews
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -174,8 +176,16 @@ class UniDidacticsDomain internal constructor(
             .filterUpcomingExamRounds(today)
         val round = rounds.firstOrNull { it.stableUiId() == examId }
             ?: error(getString(Res.string.msg_operazione_sull_appello_non_riuscita))
-        if (!round.booked && !round.isBookable) {
-            error(getString(Res.string.ui_exam_not_yet_bookable))
+        if (!round.booked) {
+            val surveys = runCatching { engine.loadSurveyCourses(forceRefresh = false) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrDefault(emptyList())
+            if (findPendingSurveyForRound(round, surveys) != null) {
+                error(getString(Res.string.ui_exam_survey_required_error))
+            }
+            if (!round.isBookable) {
+                error(getString(Res.string.ui_exam_not_yet_bookable))
+            }
         }
         return if (round.booked) engine.cancelExamRound(round) else engine.bookExamRound(round)
     }
@@ -416,6 +426,7 @@ internal fun UniDataSnapshot.courseDetailContract(
         contacts = value(UniDatasets.Contacts)?.toContacts(),
         examRounds = value(UniDatasets.Exams).orEmpty(),
         examStatistics = value(UniDatasets.ExamStatistics).orEmpty(),
+        surveys = value(UniDatasets.Surveys).orEmpty(),
         today = today,
     )
 
@@ -427,6 +438,7 @@ internal fun UniDataSnapshot.examsContract(
     buildExamsContract(
         rounds = if (requireRounds) require(UniDatasets.Exams) else value(UniDatasets.Exams).orEmpty(),
         careerExams = (if (requireCareer) require(UniDatasets.Career) else value(UniDatasets.Career))?.exams.orEmpty(),
+        surveys = value(UniDatasets.Surveys).orEmpty(),
         today = today,
     )
 

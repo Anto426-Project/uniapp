@@ -167,6 +167,10 @@
     <string name="ui_cancel_booking">Annulla prenotazione</string>
     <string name="ui_book_exam">Prenota esame</string>
     <string name="ui_booking_closed">Prenotazioni chiuse</string>
+    <string name="ui_exams_status_survey_required">Questionario da compilare</string>
+    <string name="ui_exam_booking_survey_required">Compila il questionario per prenotare</string>
+    <string name="ui_exam_survey_required_error">Devi completare il questionario di valutazione prima di prenotare questo esame.</string>
+    <string name="ui_exam_open_questionnaire">Compila questionario</string>
     <string name="ui_exam_status_verbalized">Verbalizzato</string>
     <string name="ui_exam_status_booked_past">Prenotato • appello trascorso</string>
     <string name="ui_exam_grade">Voto</string>

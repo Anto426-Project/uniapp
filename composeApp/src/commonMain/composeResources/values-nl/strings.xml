@@ -167,6 +167,10 @@
     <string name="ui_cancel_booking">Boeking annuleren</string>
     <string name="ui_book_exam">Tentamen boeken</string>
     <string name="ui_booking_closed">Inschrijvingen gesloten</string>
+    <string name="ui_exams_status_survey_required">Vragenlijst vereist</string>
+    <string name="ui_exam_booking_survey_required">Vul de vragenlijst in om te boeken</string>
+    <string name="ui_exam_survey_required_error">Je moet eerst de evaluatievragenlijst invullen voordat je dit tentamen kunt boeken.</string>
+    <string name="ui_exam_open_questionnaire">Vragenlijst invullen</string>
     <string name="ui_exam_status_verbalized">Geregistreerd</string>
     <string name="ui_exam_status_booked_past">Geboekt • verstreken datum</string>
     <string name="ui_exam_grade">Cijfer</string>

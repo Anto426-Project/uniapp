@@ -60,6 +60,7 @@ class CourseDetailViewModel(
         UniDatasets.Career,
         UniDatasets.Contacts,
         UniDatasets.Exams,
+        UniDatasets.Surveys,
         UniDatasets.ExamStatistics,
     )
     private val dataObservation = sharedData.observeIn(
@@ -114,7 +115,12 @@ class CourseDetailViewModel(
         viewModelScope.launch {
             try {
                 if (!session.isBooked && !session.canBook) {
-                    toastSink.error(Res.string.ui_exam_not_yet_bookable)
+                    val errorRes = if (session.isSurveyPending && !session.isBookingFuture && !session.isBookingClosed) {
+                        Res.string.ui_exam_survey_required_error
+                    } else {
+                        Res.string.ui_exam_not_yet_bookable
+                    }
+                    toastSink.error(errorRes)
                     return@launch
                 }
                 val message = repository.didactics.toggleExamBooking(examId, today())
