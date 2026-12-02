@@ -1,3 +1,9 @@
+## [2.2.3] - 2026-12-02 (build set by CI)
+
+- **UniSDK 2.0.47 consolidato e più stabile.** Eliminato lo stato globale nell’SDK con configurazione per istanza (`UniClientInfo`, `UniEndpoints`, `pushTokenProvider`, `debugLogging`), corretto il timeout OkHttp su Android per i login Sebina fino a 90s, reso atomico e thread-safe il rinnovo del token fuori dal lock `renewalMutex`, aggiunta la protezione del ciclo di vita dopo `close()` e rafforzati i controlli su redirect e dimensione delle foto profilo.
+- **Normalizzazione valute, date e parser più affidabile.** Corretto l’arrotondamento dei centesimi negli importi tasse (evitando errori di troncamento floating-point), esteso il supporto ai formati numerici EU/US e alle date senza orario nell’ordinamento e aggiunta la guardia di profondità nei parser JSON.
+- **Metadati app, segnalazioni e controllo aggiornamenti gestiti nativamente in UniApp.** Spostati in `uniapp` `AppInfo`, `ProjectInfo` e il loader del manifest di aggiornamento, snellendo le dipendenze dell’SDK e migliorando la separazione dei moduli.
+
 ## [2.2.2] - 2026-11-30 (build set by CI)
 
 - **Stabilità della sessione e rinnovo token blindati (`UniSDK 2.0.43`).** Risolta la race condition sulle richieste in parallelo durante la rotazione del token (`isReplacedSessionToken` + attesa automatica del rinnovo in corso), evitata la disconnessione su errori transitori di `rinnovaSessione` o accesso tramite matricola numerica, isolati gli identificativi dispositivo tra build Release e Debug e allineata la versione client inviata a `aggiornaDeviceInfo`.
