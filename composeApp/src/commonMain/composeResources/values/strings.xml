@@ -1617,4 +1617,14 @@
     <string name="ui_update_debug_simulate_mandatory_desc">Mostra il flusso bloccante in build debug</string>
     <string name="msg_notifications_register_failed">Impossibile registrare il dispositivo per le notifiche.</string>
     <string name="msg_update_confirm_open_failed">Impossibile aprire la conferma di installazione: %1$s</string>
+    <string name="ui_farewell_badge">Grazie a tutti</string>
+    <string name="ui_farewell_title">Grazie di cuore</string>
+    <string name="ui_farewell_subtitle">UniApp termina qui il suo percorso</string>
+    <string name="ui_farewell_body_primary">Grazie a tutti gli studenti e gli utenti che hanno usato, supportato e fatto crescere UniApp in questo percorso insieme.</string>
+    <string name="ui_farewell_body_secondary">Il progetto non è più attivo e l’app non riceverà ulteriori servizi. Puoi disinstallare UniApp in sicurezza dal tuo dispositivo usando il pulsante qui sotto.</string>
+    <string name="ui_farewell_uninstall_button">Disinstalla UniApp</string>
+    <string name="ui_farewell_uninstall_manual_hint">Se la finestra di disinstallazione non si apre automaticamente, puoi rimuovere UniApp dalle Impostazioni di sistema.</string>
+    <string name="ui_farewell_ios_uninstall_hint">Per rimuovere UniApp da iOS, tieni premuta l’icona nella schermata Home e seleziona «Rimuovi app».</string>
+    <string name="ui_farewell_open_settings_button">Apri Impostazioni</string>
+    <string name="ui_farewell_footer">Grazie per averne fatto parte</string>
 </resources>

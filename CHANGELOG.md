@@ -1,3 +1,7 @@
+## [2.2.4] - 2026-12-03 (build set by CI)
+
+- **Aggiornamento conclusivo di ringraziamento.** UniApp termina il proprio percorso: l’app mostra ora una schermata dedicata per ringraziare tutti gli studenti e gli utenti che l’hanno utilizzata e supportata, con un pulsante diretto per disinstallare l’app dal dispositivo.
+
 ## [2.2.3] - 2026-12-02 (build set by CI)
 
 - **Prenotazione esami disabilitata se il questionario OPIS non è compilato.** Incrociato lo stato dei questionari attivi negli appelli e nel dettaglio corso: finché la valutazione obbligatoria non è completata, la prenotazione resta disabilitata (con controllo anche lato repository), viene mostrato il badge dedicato e un pulsante diretto per aprire e compilare il questionario, senza influire sull’annullamento degli appelli già prenotati.

@@ -1603,4 +1603,14 @@
     <string name="ui_tax_tap_to_flip_back_hint">pagoPA 通知 • 点击翻转</string>
     <string name="ui_contacts_filter_with_data">有资料</string>
     <string name="ui_contacts_filter_without_data">无资料 (%1$d)</string>
+    <string name="ui_farewell_badge">感谢大家</string>
+    <string name="ui_farewell_title">衷心感谢</string>
+    <string name="ui_farewell_subtitle">UniApp 的旅程到此结束</string>
+    <string name="ui_farewell_body_primary">感谢所有曾使用、支持并陪伴 UniApp 成长的同学和用户。</string>
+    <string name="ui_farewell_body_secondary">本项目已停止维护，应用将不再提供服务。您可以点击下方按钮安全卸载 UniApp。</string>
+    <string name="ui_farewell_uninstall_button">卸载 UniApp</string>
+    <string name="ui_farewell_uninstall_manual_hint">如果卸载窗口未自动弹出，您可以在系统设置中卸载 UniApp。</string>
+    <string name="ui_farewell_ios_uninstall_hint">要在 iOS 上删除 UniApp，请长按主屏幕图标并选择“移除 App”。</string>
+    <string name="ui_farewell_open_settings_button">打开设置</string>
+    <string name="ui_farewell_footer">感谢一路相伴</string>
 </resources>

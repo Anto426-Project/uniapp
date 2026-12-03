@@ -1603,4 +1603,14 @@
     <string name="ui_tax_tap_to_flip_back_hint">Avis pagoPA • toucher pour retourner</string>
     <string name="ui_contacts_filter_with_data">Avec infos</string>
     <string name="ui_contacts_filter_without_data">Sans infos (%1$d)</string>
+    <string name="ui_farewell_badge">Merci à tous</string>
+    <string name="ui_farewell_title">Merci du fond du cœur</string>
+    <string name="ui_farewell_subtitle">L’aventure UniApp s’achève ici</string>
+    <string name="ui_farewell_body_primary">Merci à tous les étudiants et utilisateurs qui ont utilisé, soutenu et fait grandir UniApp tout au long de ce parcours.</string>
+    <string name="ui_farewell_body_secondary">Le projet n’est plus actif et l’application ne fournira plus de services. Vous pouvez désinstaller UniApp en toute sécurité via le bouton ci-dessous.</string>
+    <string name="ui_farewell_uninstall_button">Désinstaller UniApp</string>
+    <string name="ui_farewell_uninstall_manual_hint">Si la fenêtre de désinstallation ne s’ouvre pas automatiquement, vous pouvez supprimer UniApp depuis les Paramètres système.</string>
+    <string name="ui_farewell_ios_uninstall_hint">Pour supprimer UniApp sur iOS, maintenez l’icône appuyée sur l’écran d’accueil et sélectionnez « Supprimer l’app ».</string>
+    <string name="ui_farewell_open_settings_button">Ouvrir les paramètres</string>
+    <string name="ui_farewell_footer">Merci d’en avoir fait partie</string>
 </resources>

@@ -1603,4 +1603,14 @@
     <string name="ui_tax_tap_to_flip_back_hint">pagoPA-melding • tik om te draaien</string>
     <string name="ui_contacts_filter_with_data">Met gegevens</string>
     <string name="ui_contacts_filter_without_data">Zonder gegevens (%1$d)</string>
+    <string name="ui_farewell_badge">Bedankt allemaal</string>
+    <string name="ui_farewell_title">Hartelijk dank</string>
+    <string name="ui_farewell_subtitle">Hier eindigt het traject van UniApp</string>
+    <string name="ui_farewell_body_primary">Bedankt aan alle studenten en gebruikers die UniApp hebben gebruikt, gesteund en laten groeien.</string>
+    <string name="ui_farewell_body_secondary">Het project is niet langer actief en de app biedt geen diensten meer aan. Je kunt UniApp veilig verwijderen met de knop hieronder.</string>
+    <string name="ui_farewell_uninstall_button">UniApp verwijderen</string>
+    <string name="ui_farewell_uninstall_manual_hint">Als het verwijdervenster niet automatisch opent, kun je UniApp verwijderen via de systeeminstellingen.</string>
+    <string name="ui_farewell_ios_uninstall_hint">Om UniApp op iOS te verwijderen, houd je het pictogram op het beginscherm ingedrukt en kies je ‘Verwijder app’.</string>
+    <string name="ui_farewell_open_settings_button">Instellingen openen</string>
+    <string name="ui_farewell_footer">Bedankt voor je steun</string>
 </resources>

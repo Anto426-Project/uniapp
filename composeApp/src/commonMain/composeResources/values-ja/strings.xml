@@ -1603,4 +1603,14 @@
     <string name="ui_tax_tap_to_flip_back_hint">pagoPA 通知 • タップして裏返す</string>
     <string name="ui_contacts_filter_with_data">情報あり</string>
     <string name="ui_contacts_filter_without_data">情報なし (%1$d)</string>
+    <string name="ui_farewell_badge">ありがとう</string>
+    <string name="ui_farewell_title">心より感謝いたします</string>
+    <string name="ui_farewell_subtitle">UniAppの歩みはここで終了します</string>
+    <string name="ui_farewell_body_primary">これまでUniAppを利用し、応援してくださったすべての学生とユーザーの皆様に感謝申し上げます。</string>
+    <string name="ui_farewell_body_secondary">プロジェクトは終了し、今後のサービス提供はありません。下のボタンから安全にUniAppをアンインストールできます。</string>
+    <string name="ui_farewell_uninstall_button">UniAppをアンインストール</string>
+    <string name="ui_farewell_uninstall_manual_hint">アンインストール画面が自動で開かない場合は、端末の設定からUniAppを削除してください。</string>
+    <string name="ui_farewell_ios_uninstall_hint">iOSで削除するには、ホーム画面のアイコンを長押しして「アプリを削除」を選択してください。</string>
+    <string name="ui_farewell_open_settings_button">設定を開く</string>
+    <string name="ui_farewell_footer">ご利用ありがとうございました</string>
 </resources>
