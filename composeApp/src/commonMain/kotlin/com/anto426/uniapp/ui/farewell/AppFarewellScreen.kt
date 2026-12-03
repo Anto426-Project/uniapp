@@ -57,7 +57,7 @@ import uniapp.composeapp.generated.resources.ui_farewell_uninstall_manual_hint
  * Keeps the existing app codebase intact while thanking users and letting them uninstall UniApp.
  */
 @Composable
-fun AppFarewellScreen(
+internal fun AppFarewellScreen(
     uninstaller: AppUninstaller = rememberAppUninstaller(),
 ) {
     val colorScheme = MaterialTheme.colorScheme
